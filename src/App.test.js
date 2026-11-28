@@ -22,6 +22,10 @@ import {
   readQr,
   tradeReceipt,
   verifyHand,
+  helloCode,
+  normalizePlayer,
+  packParts,
+  unpackParts,
   MASTER_PIN,
   stationPrompt,
   tr,
@@ -298,9 +302,79 @@ describe('fair play', () => {
     expect(verifyHand({ ...p, slots: [fake, ...p.slots.slice(1)] }).ok).toBe(false);
     // edited: claim more of the deck than was drawn
     expect(verifyHand({ ...p, deckPos: 20 }).ok).toBe(false);
-    // two trades
-    expect(verifyHand({ ...traded, given: [gave, p.slots[1]] }).problems).toContain('trades');
+    // a second card given away without a recorded trade
+    expect(verifyHand({ ...traded, given: [gave, p.slots[1]] }).ok).toBe(false);
     // different shuffle code -> doesn't add up
     expect(verifyHand(p, 'OTHER-SALT').ok).toBe(false);
+  });
+});
+
+describe('social: multiple trades, Meet & Greet joker', () => {
+  const dealt = (name, n = 5) => {
+    let p = newPlayer(name, '🦊');
+    for (let i = 0; i < n; i++) {
+      const r = draw(p);
+      p = { ...p, slots: p.slots.map((c, k) => (k === i ? r.card : c)), deckPos: r.deckPos };
+    }
+    return p;
+  };
+  const tradeIn = (p, slot, got, partner) => {
+    const gave = p.slots[slot];
+    return {
+      ...p,
+      slots: p.slots.map((c, i) => (i === slot ? got : c)),
+      given: [...(p.given || []), gave],
+      trades: [...(p.trades || []), { role: 'A', partner, gave, got, receipt: tradeReceipt(gave, got) }],
+    };
+  };
+  const outsider = (p, skip = []) => fullDeck().find((c) => !p.slots.includes(c) && !(p.given || []).includes(c) && !skip.includes(c));
+
+  it('accepts two trades with different partners, rejects a third over the limit and repeat partners', () => {
+    let p = dealt('Léa');
+    const x = outsider(p);
+    p = tradeIn(p, 0, x, 'Max');
+    const y = outsider(p, [x]);
+    p = tradeIn(p, 1, y, 'Zoé');
+    expect(verifyHand(p, undefined, 2)).toEqual({ ok: true, problems: [] });
+    expect(verifyHand(p, undefined, 1).problems).toContain('trades');
+    const same = { ...p, trades: p.trades.map((t) => ({ ...t, partner: 'Max' })) };
+    expect(verifyHand(same).problems).toContain('partners');
+  });
+  it('allows passing on a card you received in an earlier trade', () => {
+    let p = dealt('Léa');
+    const x = outsider(p);
+    p = tradeIn(p, 0, x, 'Max'); // received x into slot 0
+    const y = outsider(p, [x]);
+    p = tradeIn(p, 0, y, 'Zoé'); // now trade x away
+    expect(verifyHand(p).ok).toBe(true);
+  });
+  it('verifies the Joker only after 3 genuine hellos', () => {
+    let p = dealt('Léa');
+    const met = ['Max', 'Zoé', 'Noah'].map((n) => ({ n, a: '🙂', c: helloCode(n) }));
+    const swap = (q) => {
+      const card = q.slots[2];
+      const tmp = { ...q, slots: q.slots.map((c, i) => (i === 2 ? null : c)), discarded: [card] };
+      const r = draw(tmp);
+      return { ...q, slots: q.slots.map((c, i) => (i === 2 ? r.card : c)), deckPos: r.deckPos, discarded: [card] };
+    };
+    expect(verifyHand(swap({ ...p, met })).ok).toBe(true);
+    expect(verifyHand(swap({ ...p, met: met.slice(0, 2) })).problems).toContain('joker');
+    const fake = met.map((m, i) => (i === 0 ? { ...m, c: 'ZZZZ' } : m));
+    expect(verifyHand({ ...p, met: fake }).problems).toContain('met');
+    expect(verifyHand({ ...p, met: [...met.slice(0, 2), { n: 'Léa', a: '🙂', c: helloCode('Léa') }] }).problems).toContain('met');
+  });
+  it('round-trips the new fields through the hand code and upgrades old saves', () => {
+    let p = dealt('Léa');
+    p = tradeIn(p, 0, outsider(p), 'Max');
+    p = { ...p, met: [{ n: 'Max', a: '🐼', c: helloCode('Max') }] };
+    const d = decodeSave(encodeSave(p));
+    expect(d.player.trades).toHaveLength(1);
+    expect(d.player.trades[0].partner).toBe('Max');
+    expect(d.player.met[0].n).toBe('Max');
+    expect(verifyHand(d.player).ok).toBe(true);
+    const old = normalizePlayer({ ...dealt('Old'), trade: { used: true, role: 'B', gave: 'AS', got: 'KD', returnCode: 'AS3', receipt: 'X' } });
+    expect(old.trades).toHaveLength(1);
+    expect(old.trade.pending.returnCode).toBe('AS3');
+    expect(unpackParts(packParts('QC5', 'Mamie | Rose'))).toEqual(['QC5', 'Mamie | Rose']);
   });
 });
