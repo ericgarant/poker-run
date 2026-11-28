@@ -350,14 +350,14 @@ const STRINGS = {
   samePartner: ["You already traded with {name}. Pick someone new!", "Vous avez déjà échangé avec {name}. Choisissez quelqu’un d’autre !"],
   tradesPerPlayer: ["Trades per player", "Échanges par joueur"],
   tradesPerPlayerHelp: ["Each trade must be with a different player. Save, then share the join link so phones pick it up.", "Chaque échange doit se faire avec un joueur différent. Enregistrez, puis partagez le lien pour que les téléphones le reçoivent."],
-  helloTitle: ["Meet & Greet", "Rencontres"],
+  helloTitle: ["Meet & Greet", "Faire connaissance"],
   helloIntro: ["Say hello to **{n} different players**: scan their hello QR (or type their name and hello code). Then you earn a **Joker**: swap one card for a new one from your deck.", "Dites bonjour à **{n} joueurs différents** : scannez leur code QR de bonjour (ou tapez leur nom et leur code). Vous gagnez alors un **Joker** : échangez une carte contre une nouvelle de votre paquet."],
   helloMine: ["My hello card: let others scan it", "Ma carte de bonjour : faites-la scanner"],
   helloCodeLbl: ["Hello code", "Code de bonjour"],
   helloProgress: ["Met {n} of {total} players", "{n} joueurs rencontrés sur {total}"],
   helloScan: ["Scan someone’s hello", "Scanner le bonjour de quelqu’un"],
   helloScanPrompt: ["Point at the hello QR on the other player’s phone", "Pointez vers le code QR de bonjour sur le téléphone de l’autre joueur"],
-  notHelloCode: ["That isn’t a hello code. Ask them to open Meet & Greet.", "Ce n’est pas un code de bonjour. Demandez-lui d’ouvrir Rencontres."],
+  notHelloCode: ["That isn’t a hello code. Ask them to open Meet & Greet.", "Ce n’est pas un code de bonjour. Demandez-lui d’ouvrir « Faire connaissance »."],
   helloType: ["…or type their name and hello code:", "…ou tapez son nom et son code de bonjour :"],
   helloAdd: ["Say hello", "Dire bonjour"],
   helloSelf: ["That’s you! Say hello to someone else.", "C’est vous ! Dites bonjour à quelqu’un d’autre."],
@@ -372,17 +372,22 @@ const STRINGS = {
   jokerUsedToast: ["Joker! {gave} out, {got} in.", "Joker ! {gave} part, {got} arrive."],
   jokerDone: ["Joker used: {gave} → {got}", "Joker utilisé : {gave} → {got}"],
   checkSamePartner: ["Traded twice with the same person", "A échangé deux fois avec la même personne"],
-  checkBadHello: ["Meet & Greet codes don’t match", "Les codes de Rencontres ne concordent pas"],
-  checkJoker: ["Used the Meet & Greet Joker", "A utilisé le Joker de Rencontres"],
+  checkBadHello: ["Meet & Greet codes don’t match", "Les codes de bonjour ne concordent pas"],
+  checkJoker: ["Used their Meet & Greet Joker", "A utilisé son Joker"],
   revealBtn: ["Showdown reveal (for the TV)", "Dévoilement final (pour la télé)"],
   revealTitle: ["Showdown reveal", "Dévoilement final"],
   revealReady: ["Who won?", "Qui a gagné ?"],
   revealHint: ["{n} hands checked. Reveal them from last place to first.", "{n} mains vérifiées. Dévoilez-les de la dernière à la première place."],
   revealNext: ["Reveal next", "Dévoiler le suivant"],
   revealWinnerBtn: ["Reveal the winner!", "Dévoiler le gagnant !"],
-  revealPlace: ["#{n}", "Nº {n}"],
+  revealPlace: ["#{n}", "{n}e place"],
   revealWinner: ["Winner!", "Gagnant !"],
   revealTie: ["It’s a tie!", "Égalité !"],
+  howTrade: ["How does trading work?", "Comment fonctionne un échange ?"],
+  typeCodeInstead: ["Type the code instead", "Taper le code plutôt"],
+  tradingWith: ["Trading with {name}", "Échange avec {name}"],
+  jokerBlocked: ["The card in your open trade can’t be thrown away.", "La carte de votre échange en cours ne peut pas être jetée."],
+  unknownPlayer: ["someone", "quelqu’un"],
 };
 
 export const _STRINGS = STRINGS; // for tests
@@ -2260,6 +2265,7 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, c
   const [cancelArm, setCancelArm] = useState(false);
   const [scanKind, setScanKind] = useState(null); // 'offer' | 'return' | null
   const [lastDone, setLastDone] = useState(null); // Player A's finished trade, for the summary screen
+  const [typing, setTyping] = useState(false); // show the type-it-in form instead of scanning
 
   useEffect(() => {
     if (open) {
@@ -2272,6 +2278,7 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, c
       setUndoArm(false);
       setCancelArm(false);
       setScanKind(null);
+      setTyping(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -2282,6 +2289,7 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, c
     setInput('');
     setPartner('');
     setErr('');
+    setTyping(false);
   };
 
   /** Each trade must be with someone new (and not yourself). Returns an error message or ''. */
@@ -2289,7 +2297,8 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, c
     const n = dealerName(name);
     if (!n) return tr('needPartner');
     if (n === dealerName(player.name)) return tr('selfTrade');
-    if (trades.some((x) => dealerName(x.partner) === n)) return tr('samePartner', { name: name.trim() });
+    const prev = trades.find((x) => dealerName(x.partner) === n);
+    if (prev) return tr('samePartner', { name: prev.partner });
     return '';
   };
 
@@ -2316,8 +2325,7 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, c
     const rec = { role: 'A', partner: partnerName.trim(), gave: t.offer.card, got, receipt: tradeReceipt(t.offer.card, got) };
     setPlayer((p) => ({ ...p, slots: after, given: [...(p.given || []), t.offer.card], trades: [...(p.trades || []), rec], trade: {} }));
     onCardChanged(slot);
-    notify(tr('tradeCompleteHand', { card: cardName(got), hand: describeHand(after).title }));
-    setLastDone({ ...rec, before });
+    setLastDone({ ...rec, before }); // the summary screen shows the result (no toast on top of it)
     go('a-done');
   };
 
@@ -2377,21 +2385,24 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, c
         )}
         {left > 0 && (
           <>
-            <p className="text-lg text-ivory-100/90"><Rich text={tr('tradeIntroN', { n: limit })} /></p>
-            <ol className="space-y-2 text-ivory-100/90">
-              {['step1', 'step2', 'step3'].map((k, i) => (
-                <li key={k} className="flex gap-3">
-                  <span className="w-8 h-8 shrink-0 rounded-full bg-gold-400 text-felt-950 font-black flex items-center justify-center">{i + 1}</span>
-                  <span><Rich text={tr(k)} /></span>
-                </li>
-              ))}
-            </ol>
             <BigButton onClick={() => go('offer-pick')} testId="offer-btn">
               <Share2 className="w-5 h-5" /> {tr('offerBtn')}
             </BigButton>
             <BigButton variant="ivory" onClick={() => go('accept-enter')} testId="accept-btn">
               <ArrowLeftRight className="w-5 h-5" /> {tr('acceptBtn')}
             </BigButton>
+            <details className="rounded-2xl bg-white/5 border border-white/25 p-3">
+              <summary className="min-h-[44px] flex items-center font-bold text-lg cursor-pointer">{tr('howTrade')}</summary>
+              <p className="mt-2 text-ivory-100/90"><Rich text={tr('tradeIntroN', { n: limit })} /></p>
+              <ol className="mt-2 space-y-2 text-ivory-100/90">
+                {['step1', 'step2', 'step3'].map((k, i) => (
+                  <li key={k} className="flex gap-3">
+                    <span className="w-8 h-8 shrink-0 rounded-full bg-gold-400 text-felt-950 font-black flex items-center justify-center">{i + 1}</span>
+                    <span><Rich text={tr(k)} /></span>
+                  </li>
+                ))}
+              </ol>
+            </details>
           </>
         )}
         {left === 0 && (
@@ -2433,12 +2444,18 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, c
           qrLabel={tr('scanMe')}
         />
         <p className="text-center text-xl font-bold">{tr('showCode')}</p>
-        <p className="text-center text-sm text-ivory-100/90">{tr('tradeCodeNote')}</p>
         <div className="space-y-3 rounded-2xl bg-white/5 border border-white/25 p-3">
           <div className="font-bold text-lg">{tr('step3Label')}</div>
           <BigButton variant="ivory" onClick={() => setScanKind('return')} testId="scan-return">
             <ScanLine className="w-5 h-5" /> {tr('scanReturnBtn')}
           </BigButton>
+          {!typing && (
+            <button type="button" className="w-full min-h-[48px] underline font-semibold text-ivory-100/90" onClick={() => setTyping(true)} data-testid="type-return">
+              {tr('typeCodeInstead')}
+            </button>
+          )}
+          {errBox && !typing && errBox}
+          {typing && (
           <form
             className="space-y-3"
             onSubmit={(e) => {
@@ -2446,7 +2463,6 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, c
               completeWith(input, partner);
             }}
           >
-            <span className="block text-sm font-bold text-ivory-100/90">{tr('orType')}</span>
             {partnerInput('return-partner')}
             <label className="block">
               <span className="block font-bold text-lg mb-1">{tr('returnAria')}</span>
@@ -2457,6 +2473,7 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, c
               <Check className="w-5 h-5" /> {tr('completeSwap')}
             </BigButton>
           </form>
+          )}
         </div>
         <p className="text-sm text-ivory-100/90">{tr('bothOffered')}</p>
         <button
@@ -2496,12 +2513,22 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, c
         <BigButton variant="ivory" onClick={() => setScanKind('offer')} testId="scan-offer">
           <ScanLine className="w-5 h-5" /> {tr('scanOfferBtn')}
         </BigButton>
-        <span className="block text-sm font-bold text-ivory-100/90">{tr('orType')}</span>
-        {partnerInput('offer-partner')}
-        <label className="block">
-          <span className="block font-bold text-lg mb-1">{tr('typeOffer')}</span>
-          {codeInput({ 'data-testid': 'offer-input', enterKeyHint: 'next', 'aria-label': tr('offerAria') })}
-        </label>
+        {!typing && !card && (
+          <button type="button" className="w-full min-h-[48px] underline font-semibold text-ivory-100/90" onClick={() => setTyping(true)} data-testid="type-offer">
+            {tr('typeCodeInstead')}
+          </button>
+        )}
+        {typing && (
+          <>
+            {partnerInput('offer-partner')}
+            <label className="block">
+              <span className="block font-bold text-lg mb-1">{tr('typeOffer')}</span>
+              {codeInput({ 'data-testid': 'offer-input', enterKeyHint: 'next', 'aria-label': tr('offerAria') })}
+            </label>
+            <p className="text-sm text-ivory-100/90">{tr('tradeCodeNote')}</p>
+          </>
+        )}
+        {!typing && card && partner && <p className="font-bold text-gold-300">{tr('tradingWith', { name: partner })}</p>}
         {card ? (
           <div className="pop-in flex flex-col items-center gap-2">
             <div className="text-gold-300 font-bold text-lg">{tr('theyOffer')}</div>
@@ -2513,7 +2540,6 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, c
         ) : null}
         {dup && <p role="alert" className="rounded-xl px-3 py-2 bg-red-800 border border-red-300/60 font-bold">{tr('dupOffer')}</p>}
         {errBox}
-        <p className="text-sm text-ivory-100/90">{tr('tradeCodeNote')}</p>
         <BigButton
           disabled={!card || dup || !partner.trim()}
           testId="accept-next"
@@ -3267,13 +3293,15 @@ function HelloModal({ open, onClose, player, setPlayer, config, onCardChanged, n
   const jokerUsed = (player.discarded || []).length > 0;
   const hasJoker = met.length >= HELLOS_FOR_JOKER && !jokerUsed;
   const myCode = helloCode(player.name, config.salt);
-  const offeredSlot = player.trade && player.trade.offer ? player.trade.offer.slot : null;
+  // A card in an open offer, or just received in a trade that may still be undone, can't be thrown away.
+  const lockedSlot = player.trade && player.trade.offer ? player.trade.offer.slot : player.trade && player.trade.pending ? player.trade.pending.slot : null;
 
   const addMet = (n, avatar, c) => {
     const nn = dealerName(n);
     if (!nn) return setErr(tr('needPartner'));
     if (nn === dealerName(player.name)) return setErr(tr('helloSelf'));
-    if (met.some((m) => dealerName(m.n) === nn)) return setErr(tr('helloAgain', { name: n.trim() }));
+    const already = met.find((m) => dealerName(m.n) === nn);
+    if (already) return setErr(tr('helloAgain', { name: already.n }));
     if (normalizeWord(c) !== helloCode(n, config.salt)) return setErr(tr('helloBadCode', { name: n.trim() }));
     const next = [...met, { n: n.trim(), a: avatar || '🙂', c: helloCode(n, config.salt) }];
     setPlayer((p) => ({ ...p, met: next }));
@@ -3281,8 +3309,7 @@ function HelloModal({ open, onClose, player, setPlayer, config, onCardChanged, n
     setName('');
     setCode('');
     if (next.length === HELLOS_FOR_JOKER) {
-      fireConfetti(1.6);
-      notify(tr('jokerEarned'));
+      fireConfetti(1.6); // the Joker panel appears right here, no toast needed
     } else notify(tr('helloAdded', { name: n.trim(), n: next.length, total: HELLOS_FOR_JOKER }));
     return undefined;
   };
@@ -3360,14 +3387,15 @@ function HelloModal({ open, onClose, player, setPlayer, config, onCardChanged, n
                 <Sparkles className="w-6 h-6" /> {tr('jokerTitle')}
               </div>
               <p>{tr('jokerHelp')}</p>
+              {lockedSlot !== null && <p className="text-sm font-bold text-ivory-100/90">{tr('jokerBlocked')}</p>}
               <div className="grid grid-cols-5 gap-2 pt-2">
                 {player.slots.map((c, i) => (
                   <button
                     key={i}
                     type="button"
-                    disabled={!c || i === offeredSlot}
+                    disabled={!c || i === lockedSlot}
                     onClick={() => setSel(i)}
-                    className="btn-press relative aspect-[5/7] rounded-lg"
+                    className={`btn-press relative aspect-[5/7] rounded-lg ${i === lockedSlot ? 'opacity-40' : ''}`}
                     aria-pressed={sel === i}
                     aria-label={c ? tr('chooseCard', { card: cardName(c) }) : tr('stationLocked', { n: i + 1 })}
                     data-testid={`joker-pick-${i + 1}`}
@@ -3428,12 +3456,14 @@ function RevealOverlay({ open, onClose, entries }) {
     }
   }, [open]);
   const n = entries.length;
-  const tie = n > 1 && entries[0].h.score === entries[1].h.score;
+  const tiedTop = n ? entries.filter((e) => e.h.score === entries[0].h.score).length : 0; // players sharing first place
+  const tie = tiedTop > 1;
   const shown = entries.slice(n - step); // revealed so far (best first)
   const current = step > 0 ? entries[n - step] : null;
   const isWinner = step === n && n > 0;
   const next = () => {
-    if (step === n - 1) {
+    // Everyone tied for first is revealed together, after the countdown.
+    if (step >= n - tiedTop) {
       // drumroll countdown before the winner
       setCount(3);
       let k = 3;
@@ -3454,38 +3484,46 @@ function RevealOverlay({ open, onClose, entries }) {
   if (!open) return null;
   return (
     <div ref={rootRef} role="dialog" aria-modal="true" aria-label={tr('revealTitle')} className="fixed inset-0 z-[80] felt-bg overflow-y-auto modal-backdrop" data-testid="reveal">
-      <div className="min-h-full safe-top safe-bottom safe-x flex flex-col max-w-3xl mx-auto">
+      <div className="min-h-full safe-top safe-x flex flex-col max-w-5xl mx-auto">
         <div className="flex items-center justify-between">
           <span className="uppercase tracking-[0.18em] text-gold-300 font-bold text-sm">{tr('revealTitle')}</span>
           <button ref={closeRef} onClick={onClose} aria-label={tr('close')} className="btn-press w-12 h-12 rounded-full bg-white/10 flex items-center justify-center" data-testid="reveal-close">
             <X className="w-6 h-6" />
           </button>
         </div>
-        <div className="flex-1 flex flex-col items-center justify-center text-center py-4" aria-live="polite">
+        <div className="flex-1 flex flex-col items-center justify-center text-center py-2" aria-live="polite">
           {count > 0 ? (
             <div className="font-sans font-black text-[9rem] leading-none gold-text pop-in" key={count} data-testid="reveal-count">
               {count}
             </div>
           ) : current ? (
             <div className="w-full pop-in" key={step} data-testid="reveal-current">
-              <div className={`font-display font-black ${isWinner ? 'text-5xl gold-text' : 'text-3xl text-gold-300'}`}>
+              <div className={`font-display font-black ${isWinner ? 'text-5xl [@media(min-width:1024px)_and_(min-height:820px)]:text-7xl gold-text' : 'text-3xl [@media(min-width:1024px)_and_(min-height:820px)]:text-5xl text-gold-300'}`}>
                 {isWinner ? (tie ? tr('revealTie') : tr('revealWinner')) : tr('revealPlace', { n: n - step + 1 })}
               </div>
-              <div className={`mx-auto mt-3 w-24 h-24 rounded-full bg-ivory-50/10 ring-4 ring-gold-400 flex items-center justify-center text-6xl ${isWinner ? 'glow' : ''}`}>
-                {current.p.avatar}
-              </div>
-              <div className="mt-2 font-display font-black text-4xl break-words" data-testid="reveal-name">
-                {isWinner && tie ? entries.filter((e) => e.h.score === entries[0].h.score).map((e) => e.p.name).join(' & ') : current.p.name}
-              </div>
-              <div className="mt-4 mx-auto max-w-md grid grid-cols-5 gap-2">
-                {current.p.slots.map((c, i) => (
-                  <div key={i} className="aspect-[5/7]">
-                    {c ? <CardFace card={c} size="sm" highlight={isWinner} /> : <CardBack station={i + 1} size="sm" />}
+              <div className={`mt-2 grid gap-4 ${isWinner && tie ? 'sm:grid-cols-2' : ''}`}>
+                {(isWinner ? entries.slice(0, tiedTop) : [current]).map((e) => (
+                  <div key={e.p.name}>
+                    <div
+                      className={`mx-auto w-20 h-20 [@media(min-width:1024px)_and_(min-height:820px)]:w-32 [@media(min-width:1024px)_and_(min-height:820px)]:h-32 [@media(max-height:480px)]:hidden rounded-full bg-ivory-50/10 ring-4 ring-gold-400 flex items-center justify-center text-5xl [@media(min-width:1024px)_and_(min-height:820px)]:text-7xl ${isWinner ? 'glow' : ''}`}
+                    >
+                      {e.p.avatar}
+                    </div>
+                    <div className="mt-1 font-display font-black text-4xl [@media(min-width:1024px)_and_(min-height:820px)]:text-6xl break-words" data-testid="reveal-name">
+                      {e.p.name}
+                    </div>
+                    <div className="mt-2 mx-auto max-w-md [@media(max-height:820px)]:max-w-sm [@media(min-width:1024px)_and_(min-height:820px)]:max-w-xl grid grid-cols-5 gap-2">
+                      {e.p.slots.map((c, i) => (
+                        <div key={i} className="aspect-[5/7]">
+                          {c ? <CardFace card={c} size="sm" highlight={isWinner} /> : <CardBack station={i + 1} size="sm" />}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-2 font-display font-black text-2xl [@media(min-width:1024px)_and_(min-height:820px)]:text-4xl">{e.h.title}</div>
+                    <div className="font-sans font-black text-5xl [@media(min-width:1024px)_and_(min-height:820px)]:text-7xl tabular-nums" data-testid="reveal-score">{e.h.score}</div>
                   </div>
                 ))}
               </div>
-              <div className="mt-3 font-display font-black text-2xl">{current.h.title}</div>
-              <div className="font-sans font-black text-5xl tabular-nums" data-testid="reveal-score">{current.h.score}</div>
             </div>
           ) : (
             <div>
@@ -3494,9 +3532,9 @@ function RevealOverlay({ open, onClose, entries }) {
             </div>
           )}
         </div>
-        {shown.length > 1 && (
-          <ol className="mb-3 space-y-1 text-ivory-100/90" data-testid="reveal-list">
-            {shown.slice(1).map((e) => (
+        {shown.length > (isWinner ? tiedTop : 1) && (
+          <ol className="mb-2 space-y-1 text-ivory-100/90 [@media(min-width:1024px)_and_(min-height:820px)]:text-xl" data-testid="reveal-list">
+            {shown.slice(isWinner ? tiedTop : 1, (isWinner ? tiedTop : 1) + 3).map((e) => (
               <li key={e.p.name} className="flex items-center gap-2">
                 <span className="w-8 text-right font-sans font-black tabular-nums text-gold-300">{entries.indexOf(e) + 1}</span>
                 <span className="text-xl" aria-hidden="true">{e.p.avatar}</span>
@@ -3506,10 +3544,10 @@ function RevealOverlay({ open, onClose, entries }) {
             ))}
           </ol>
         )}
-        <div className="pb-2">
+        <div className="sticky bottom-0 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-felt-900/90">
           {step < n ? (
             <BigButton onClick={next} disabled={count > 0} testId="reveal-next">
-              {step === n - 1 ? tr('revealWinnerBtn') : tr('revealNext')}
+              {step >= n - tiedTop ? tr('revealWinnerBtn') : tr('revealNext')}
             </BigButton>
           ) : (
             <BigButton onClick={() => fireConfetti(2.4)} testId="reveal-celebrate">
@@ -3645,7 +3683,7 @@ function HostCheckModal({ open, onClose, config }) {
                   {!ok && problems.includes('met') && <li className="text-red-200">⚠︎ {tr('checkBadHello')}</li>}
                   {trades.map((x, k) => (
                     <li key={k} className={x.status === 'ok' ? 'text-gold-300' : x.status === 'bad' ? 'text-red-200' : 'text-ivory-100/90'}>
-                      {x.status === 'ok' ? tr('checkTradeOk', { name: x.partner }) : x.status === 'bad' ? `⚠︎ ${tr('checkTradeBad')}` : tr('checkTradeWaiting', { name: x.partner || '?' })}
+                      {x.status === 'ok' ? tr('checkTradeOk', { name: x.partner }) : x.status === 'bad' ? `⚠︎ ${tr('checkTradeBad')}` : tr('checkTradeWaiting', { name: x.partner || tr('unknownPlayer') })}
                     </li>
                   ))}
                   {(p.discarded || []).length > 0 && <li className="text-ivory-100/90">{tr('checkJoker')}</li>}
@@ -4308,9 +4346,29 @@ export default function App() {
               </span>
             </BigButton>
 
-            <BigButton variant="ghost" onClick={() => setScanning(true)} testId="scan-btn">
-              <ScanLine className="w-6 h-6 text-gold-300" /> {tr('scanTitle')}
-            </BigButton>
+            <div className="grid grid-cols-2 gap-3">
+              <BigButton variant="ghost" className="flex-col !gap-1 !px-2 text-base leading-tight" onClick={() => setScanning(true)} testId="scan-btn">
+                <ScanLine className="w-6 h-6 text-gold-300" /> <span>{tr('scanTitle')}</span>
+              </BigButton>
+              {(() => {
+                const met = (player.met || []).length;
+                const jokerReady = met >= HELLOS_FOR_JOKER && !(player.discarded || []).length;
+                return (
+                  <BigButton
+                    variant="ghost"
+                    className={`flex-col !gap-1 !px-2 text-base leading-tight ${jokerReady ? 'ring-4 ring-gold-400/70' : ''}`}
+                    onClick={() => setModal('hello')}
+                    testId="hello-btn"
+                  >
+                    <Users className="w-6 h-6 text-gold-300" />
+                    <span>{tr('helloTitle')}</span>
+                    <span className="absolute -top-2.5 -right-1 rounded-full bg-gold-400 text-felt-950 text-sm font-black px-2.5 py-0.5 shadow" data-testid="hello-badge">
+                      {jokerReady ? tr('jokerReady') : (player.discarded || []).length ? '✓' : `${Math.min(met, HELLOS_FOR_JOKER)}/${HELLOS_FOR_JOKER}`}
+                    </span>
+                  </BigButton>
+                );
+              })()}
+            </div>
 
             <BigButton
               variant="ivory"
@@ -4330,20 +4388,6 @@ export default function App() {
                 </span>
               )}
             </BigButton>
-
-            {(() => {
-              const met = (player.met || []).length;
-              const jokerReady = met >= HELLOS_FOR_JOKER && !(player.discarded || []).length;
-              return (
-                <BigButton variant="ghost" className={jokerReady ? 'ring-4 ring-gold-400/70' : ''} onClick={() => setModal('hello')} testId="hello-btn">
-                  <Users className="w-5 h-5 text-gold-300 shrink-0" />
-                  <span>{tr('helloTitle')}</span>
-                  <span className="ml-1 rounded-full bg-gold-400 text-felt-950 text-sm font-black px-2.5 py-0.5" data-testid="hello-badge">
-                    {jokerReady ? tr('jokerReady') : (player.discarded || []).length ? '✓' : `${Math.min(met, HELLOS_FOR_JOKER)}/${HELLOS_FOR_JOKER}`}
-                  </span>
-                </BigButton>
-              );
-            })()}
 
             <BigButton variant="ghost" onClick={() => setShowdown(true)} testId="showdown-btn">
               <Trophy className="w-5 h-5 text-gold-300" /> {tr('finalShowdown')} {count < 5 ? `(${count}/5)` : ''}

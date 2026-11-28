@@ -27,6 +27,7 @@ async function trade(A, aName, B, bName, slotA = 1, slotB = 1) {
   const offer = await A.getByTestId('offer-code').textContent();
   await B.getByTestId('trade-btn').click();
   await B.getByTestId('accept-btn').click();
+  await B.getByTestId('type-offer').click();
   await B.getByTestId('offer-partner').fill(aName);
   await B.getByTestId('offer-input').fill(offer);
   await B.getByTestId('accept-next').click();
@@ -34,6 +35,7 @@ async function trade(A, aName, B, bName, slotA = 1, slotB = 1) {
   await B.getByTestId('confirm-swap').click();
   const ret = await B.getByTestId('return-code').textContent();
   await B.getByTestId('trade-done').click();
+  await A.getByTestId('type-return').click();
   await A.getByTestId('return-partner').fill(bName);
   await A.getByTestId('return-input').fill(ret);
   await A.getByTestId('complete-swap').click();
@@ -51,6 +53,7 @@ test('two trades with two different partners; a repeat partner is refused', asyn
   await A.p.getByTestId('trade-btn').click();
   await expect(A.p.getByTestId('trade-history')).toContainText('Bobby');
   await A.p.getByTestId('accept-btn').click();
+  await A.p.getByTestId('type-offer').click();
   await A.p.getByTestId('offer-partner').fill('bobby');
   await A.p.getByTestId('offer-input').fill('AS-0');
   await A.p.getByTestId('offer-input').fill('');
@@ -74,6 +77,7 @@ test('typing a previous partner blocks the trade with a friendly message', async
   const offer = await B.p.getByTestId('offer-code').textContent();
   await A.p.getByTestId('trade-btn').click();
   await A.p.getByTestId('accept-btn').click();
+  await A.p.getByTestId('type-offer').click();
   await A.p.getByTestId('offer-partner').fill('BOBBY');
   await A.p.getByTestId('offer-input').fill(offer);
   if (await A.p.getByTestId('accept-next').isEnabled()) {

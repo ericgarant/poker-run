@@ -109,6 +109,7 @@ test('two-phone trade handshake', async ({ browser }, testInfo) => {
 
   await b.getByTestId('trade-btn').click();
   await b.getByTestId('accept-btn').click();
+  await b.getByTestId('type-offer').click();
   await b.getByTestId('offer-partner').fill('alice');
   await b.getByTestId('offer-input').fill(offer.toLowerCase());
   await expect(b.getByTestId('offered-name')).toBeVisible();
@@ -118,6 +119,8 @@ test('two-phone trade handshake', async ({ browser }, testInfo) => {
   const ret = await b.getByTestId('return-code').textContent();
   await b.getByTestId('trade-done').click();
   await expect.poll(() => cardOf(b, 2)).toBe(a1);
+
+  await a.getByTestId('type-return').click();
 
   await a.getByTestId('return-partner').fill('Bobby');
   await a.getByTestId('return-input').fill(ret.replace('-', ' '));
