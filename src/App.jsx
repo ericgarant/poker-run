@@ -47,8 +47,13 @@ import {
   HELLOS_FOR_JOKER,
   MASTER_PIN,
   SUITS,
+  RULES_VERSION,
   cardName,
+  cardShort,
+  cardWithArticle,
   categoryName,
+  dealTwo,
+  keepFromDeal,
   codeFromScan,
   dealerCode,
   dealerName,
@@ -376,7 +381,7 @@ export function trailName(i) {
   return tr('trailNames').split('|')[i] || stationName(i);
 }
 
-function CardBack({ station, size = 'md' }) {
+function CardBack({ station, size = 'md', label }) {
   const big = size === 'md' || size === 'lg';
   const { Icon, bg } = stationTheme(station);
   return (
@@ -387,7 +392,7 @@ function CardBack({ station, size = 'md' }) {
       <div className="absolute inset-[7%] rounded-lg border-2 border-gold-400/70" />
       <div className="relative flex flex-col items-center text-gold-300 font-display">
         <Icon className={big ? 'w-8 h-8 mb-1' : 'w-4 h-4'} aria-hidden="true" />
-        {big && <span className="text-2xl font-black leading-none gold-text">{station}</span>}
+        {big && <span className={`${label ? 'text-5xl' : 'text-2xl'} font-black leading-none gold-text`}>{label || station}</span>}
       </div>
     </div>
   );
@@ -1052,6 +1057,202 @@ function DockButton({ icon: Icon, label, badge, badgeRed, hot, dim, onClick, tes
         </span>
       )}
     </button>
+  );
+}
+
+/** A face-down card you peel open by dragging a corner (or tapping). Mystery cards stay shut until chosen. */
+function PeelCard({ card, station, revealed, mystery, selected, onReveal, onSelect, ariaLabel, testId }) {
+  const backRef = useRef(null);
+  const flapRef = useRef(null);
+  const drag = useRef(null);
+  const setPeel = useCallback((p, animate) => {
+    const A = 100 - p * 200;
+    for (const el of [backRef.current, flapRef.current]) if (el) el.style.transition = animate ? 'clip-path 450ms cubic-bezier(0.2, 0.8, 0.2, 1)' : 'none';
+    if (backRef.current) backRef.current.style.clipPath = `polygon(0 0, 100% 0, 100% ${A}%, ${A}% 100%, 0 100%)`;
+    if (flapRef.current) flapRef.current.style.clipPath = `polygon(100% ${A}%, ${A}% 100%, ${A}% ${A}%)`;
+  }, []);
+  useEffect(() => {
+    setPeel(revealed ? 1 : 0, revealed);
+  }, [revealed, setPeel]);
+  const onDown = (e) => {
+    if (revealed || mystery) return;
+    drag.current = { x: e.clientX, y: e.clientY, p: 0, moved: false, w: e.currentTarget.offsetWidth || 140 };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+  };
+  const onMove = (e) => {
+    const d = drag.current;
+    if (!d) return;
+    const dist = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+    if (dist > 6) d.moved = true;
+    d.p = Math.min(0.5, dist / (d.w * 1.3));
+    setPeel(d.p, false);
+  };
+  const onUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (revealed || mystery) {
+      onSelect();
+      return;
+    }
+    if (!d) return;
+    if (!d.moved || d.p >= 0.22) onReveal();
+    else setPeel(0, true);
+  };
+  return (
+    <button
+      type="button"
+      className={`peel-card relative w-full aspect-[5/7] rounded-xl transition-transform ${selected ? '-translate-y-3' : ''}`}
+      style={{ touchAction: 'none' }}
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+      onPointerUp={onUp}
+      onPointerCancel={() => {
+        drag.current = null;
+        if (!revealed) setPeel(0, true);
+      }}
+      onClick={(e) => {
+        if (e.detail !== 0) return; // pointer taps are handled above; this is the keyboard
+        if (revealed || mystery) onSelect();
+        else onReveal();
+      }}
+      aria-label={ariaLabel}
+      aria-pressed={selected}
+      data-testid={testId}
+      data-card={revealed ? card : ''}
+    >
+      <div className={`absolute inset-0 rounded-xl ${selected ? 'gold-ring' : ''}`}>{revealed || !mystery ? <CardFace card={card} size="lg" highlight={selected} /> : null}</div>
+      <div ref={backRef} className="absolute inset-0" style={{ visibility: revealed ? 'hidden' : 'visible', transitionProperty: 'clip-path' }}>
+        <CardBack station={station + 1} size="lg" label={mystery ? '?' : undefined} />
+      </div>
+      <div ref={flapRef} className="peel-flap absolute inset-0 rounded-xl" style={{ visibility: revealed ? 'hidden' : 'visible' }} />
+      {selected && (
+        <span className="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-gold-400 text-felt-950 flex items-center justify-center shadow-lg" aria-hidden="true">
+          <Check className="w-6 h-6" strokeWidth={3} />
+        </span>
+      )}
+    </button>
+  );
+}
+
+/**
+ * The deal: a station gives two cards. House stations (1–3): both face down, peel them, keep one.
+ * Secret Dealers (4–5): one face up, one hidden; take the sure card or gamble. The other card burns.
+ * The deal is saved before anything is shown, so closing the app can't re-deal it.
+ */
+function DealSheet({ player, onKeep }) {
+  const deal = player.deal;
+  const dealer = deal.station >= 3;
+  const [rev, setRev] = useState(() => [dealer, false]);
+  const [sel, setSel] = useState(null);
+  const [outcome, setOutcome] = useState('');
+  const [busy, setBusy] = useState(false);
+  const rootRef = useRef(null);
+  useScrollLock(true);
+  useEffect(() => {
+    play('deal');
+    if (rootRef.current) rootRef.current.focus({ preventScroll: true });
+  }, []);
+  const cards = deal.cards;
+  const current = player.slots.filter(Boolean);
+  const reveal = (i) => {
+    if (rev[i]) return;
+    play('flip');
+    buzz(15);
+    setRev((r) => r.map((x, k) => (k === i ? true : x)));
+  };
+  const choose = (i) => {
+    if (busy) return;
+    if (!dealer && !(rev[0] && rev[1])) {
+      // house station: look at both before choosing
+      if (!rev[i]) reveal(i);
+      return;
+    }
+    play('tap');
+    setSel(i);
+  };
+  const keep = () => {
+    if (sel === null || busy) return;
+    setBusy(true);
+    play('chip');
+    if (dealer) {
+      // show the hidden card either way, then settle
+      if (!rev[1]) {
+        play('flip');
+        setRev([true, true]);
+      }
+      setOutcome(sel === 1 ? tr('dealGot', { card: cardWithArticle(cards[1]) }) : tr('dealMissed', { card: cardWithArticle(cards[1]) }));
+      setTimeout(() => onKeep(sel), 1500);
+    } else setTimeout(() => onKeep(sel), 250);
+  };
+  let preview = '';
+  let note = '';
+  if (outcome) preview = outcome;
+  else if (sel !== null) {
+    if (dealer && sel === 1) {
+      preview = tr('dealMystery');
+      note = tr('dealMysteryNote', { card: cardShort(cards[0]) });
+    } else {
+      const after = describeHand([...current, cards[sel]]);
+      preview = tr('dealPreview', { card: cardShort(cards[sel]), hand: after.title });
+      note = dealer ? tr('dealAfterNote') : tr('dealBurnNote', { card: cardShort(cards[1 - sel]) });
+    }
+  } else if (dealer) preview = tr('dealPickDealer');
+  else if (rev[0] && rev[1]) preview = tr('dealPick');
+  else preview = rev[0] || rev[1] ? tr('dealPeelOther') : tr('dealPeelBoth');
+  const { Icon } = STATION_THEMES[deal.station];
+  return (
+    <div ref={rootRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={stationName(deal.station)} className="fixed inset-0 z-[65] felt-bg overflow-y-auto outline-none" data-testid="deal-sheet" data-station={deal.station + 1}>
+      <div className="min-h-full safe-top safe-bottom safe-x flex flex-col items-center text-center">
+        <div className="mt-4 flex items-center gap-2 text-gold-300">
+          <Icon className="w-7 h-7" aria-hidden="true" />
+          <span className="font-display font-black text-2xl leading-tight">
+            Station {deal.station + 1} · {stationName(deal.station)}
+          </span>
+        </div>
+        <p className="mt-2 max-w-sm text-ivory-100/90">{dealer ? tr('dealDealerHelp') : tr('dealHouseHelp')}</p>
+        <div className="mt-6 grid grid-cols-2 gap-4 w-full max-w-[380px]">
+          {cards.map((c, i) => {
+            const mystery = dealer && i === 1 && !rev[1];
+            return (
+              <div key={c} className="flex flex-col items-center gap-2">
+                <PeelCard
+                  card={c}
+                  station={deal.station}
+                  revealed={rev[i]}
+                  mystery={mystery}
+                  selected={sel === i}
+                  onReveal={() => reveal(i)}
+                  onSelect={() => choose(i)}
+                  ariaLabel={rev[i] ? tr('dealChooseAria', { card: cardName(c) }) : mystery ? tr('dealHiddenAria') : tr('dealCardAria', { n: i + 1 })}
+                  testId={`deal-card-${i + 1}`}
+                />
+                {dealer && <span className="text-sm font-bold text-ivory-100/80">{i === 0 ? tr('dealVisible') : tr('dealHidden')}</span>}
+              </div>
+            );
+          })}
+        </div>
+        <div className="mt-6 min-h-[64px] max-w-sm" aria-live="polite" data-testid="deal-preview">
+          <p className="font-bold text-lg leading-snug">{preview}</p>
+          {note && <p className="text-ivory-100/80 text-sm mt-1">{note}</p>}
+        </div>
+        <div className="w-full max-w-sm mt-2">
+          <BigButton disabled={sel === null || busy} onClick={keep} testId="deal-keep">
+            {dealer && sel === 1 ? tr('dealGamble') : tr('dealKeep')}
+          </BigButton>
+        </div>
+        <div className="mt-auto pt-6 pb-2 w-full max-w-sm">
+          <div className="text-xs uppercase tracking-[0.18em] font-bold text-gold-300">{tr('dealYourHand')}</div>
+          <div className="mt-2 flex justify-center gap-1.5 min-h-[50px]">
+            {current.length ? <MiniHand cards={current} width="w-9" /> : <span className="text-ivory-100/70">—</span>}
+          </div>
+          <div className="mt-1 font-bold text-ivory-100/90">{describeHand(current).title}</div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -2862,6 +3063,8 @@ function HostCheckModal({ open, onClose, config }) {
                   {p.joinNo > 1 && <li className="text-red-200">⚠︎ {tr('checkJoins', { n: p.joinNo })}</li>}
                   {!ok && problems.includes('partners') && <li className="text-red-200">⚠︎ {tr('checkSamePartner')}</li>}
                   {!ok && problems.includes('met') && <li className="text-red-200">⚠︎ {tr('checkBadHello')}</li>}
+                  {!ok && problems.includes('burn') && <li className="text-red-200" data-testid="check-burn">⚠︎ {tr('checkBurn')}</li>}
+                  {(p.rules || 1) !== RULES_VERSION && <li className="text-red-200" data-testid="check-version">⚠︎ {tr('checkOldVersion')}</li>}
                   {trades.map((x, k) => (
                     <li key={k} className={x.status === 'ok' ? 'text-gold-300' : x.status === 'bad' ? 'text-red-200' : 'text-ivory-100/90'}>
                       {x.status === 'ok' ? tr('checkTradeOk', { name: x.partner }) : x.status === 'bad' ? `⚠︎ ${tr('checkTradeBad')}` : tr('checkTradeWaiting', { name: x.partner || tr('unknownPlayer') })}
@@ -3279,18 +3482,34 @@ export default function App() {
       if (i < 0) return { status: 'bad' };
       if (!p) return { status: 'nojoin', station: i };
       if (p.slots[i]) return { status: 'dup', station: i };
-      const { card, deckPos } = drawNext(p, cfg.salt);
-      if (!card) return { status: 'bad' };
-      setPlayer({ ...p, slots: p.slots.map((c, k) => (k === i ? card : c)), deckPos });
-      animateReveal(i);
-      setTimeout(() => notify(tr('unlockedToast', { n: i + 1, card: cardName(card) })), 900);
-      return { status: 'ok', station: i, card };
+      if (p.deal) return { status: 'busy', station: p.deal.station };
+      // Deal two cards and save them before showing anything: reopening the app shows the same deal.
+      const { cards, deckPos } = dealTwo(p, cfg.salt);
+      if (!cards.length) return { status: 'bad' };
+      setPlayer({ ...p, deckPos, deal: { station: i, cards } });
+      return { status: 'ok', station: i };
+    },
+    [animateReveal, notify, setPlayer]
+  );
+
+  /** The player kept one card of the deal; the other burns. */
+  const keepDealt = useCallback(
+    (pick) => {
+      const p = playerRef.current;
+      if (!p || !p.deal) return;
+      const station = p.deal.station;
+      const card = p.deal.cards[pick];
+      setPlayer(keepFromDeal(p, pick));
+      play('burn');
+      animateReveal(station);
+      setTimeout(() => notify(tr('keptToast', { n: station + 1, card: cardName(card) })), 900);
     },
     [animateReveal, notify, setPlayer]
   );
 
   const reportUrlUnlock = useCallback(
     (r) => {
+      if (r.status === 'busy') return;
       if (r.status === 'dup') notify(tr('dupToast', { n: r.station + 1 }), 'info');
       else if (r.status === 'master') notify(tr('masterPin'), 'bad');
       else if (r.status === 'bad') notify(tr('badQR'), 'bad');
@@ -3644,6 +3863,7 @@ export default function App() {
           setModal('unlock');
         }}
       />
+      {player.deal && <DealSheet key={player.deal.cards.join('')} player={player} onKeep={keepDealt} />}
       <CardZoom open={zoom !== null && !!player.slots[zoom]} onClose={() => setZoom(null)} card={zoom !== null ? player.slots[zoom] : null} station={zoom || 0} />
       <Showdown
         open={showdown}

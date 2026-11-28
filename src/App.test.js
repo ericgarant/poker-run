@@ -38,9 +38,17 @@ import {
   returnCode,
   shuffledDeck,
   parseAnyScan,
+  dealTwo,
+  keepFromDeal,
+  RULES_VERSION,
 } from './App.jsx';
 
 const h = (s) => s.split(' ');
+/** Play station i under the current rules: deal two, keep `pick` (0 or 1), burn the other. */
+const playStation = (p, i, pick = 0, salt) => {
+  const d = dealTwo(p, salt);
+  return keepFromDeal({ ...p, deckPos: d.deckPos, deal: { station: i, cards: d.cards } }, pick);
+};
 
 describe('deck', () => {
   it('is a deterministic permutation of 52 unique cards', () => {
@@ -268,12 +276,9 @@ describe('fair play', () => {
     expect(readQr('offer', 'https://example.com')).toBeNull();
   });
   it('verifies genuine hands and catches edited ones', () => {
-    // genuine: 5 draws
+    // genuine: 5 stations, each deals two and keeps one
     let p = newPlayer('Zoé', '🦊');
-    for (let i = 0; i < 5; i++) {
-      const r = draw(p);
-      p = { ...p, slots: p.slots.map((c, k) => (k === i ? r.card : c)), deckPos: r.deckPos };
-    }
+    for (let i = 0; i < 5; i++) p = playStation(p, i, i % 2);
     expect(verifyHand(p)).toEqual({ ok: true, problems: [] });
     // genuine with a trade: gave slot 0, got a card from someone else's deck
     const gave = p.slots[0];
@@ -295,10 +300,7 @@ describe('fair play', () => {
 describe('social: multiple trades, Meet & Greet joker', () => {
   const dealt = (name, n = 5) => {
     let p = newPlayer(name, '🦊');
-    for (let i = 0; i < n; i++) {
-      const r = draw(p);
-      p = { ...p, slots: p.slots.map((c, k) => (k === i ? r.card : c)), deckPos: r.deckPos };
-    }
+    for (let i = 0; i < n; i++) p = playStation(p, i, 0);
     return p;
   };
   const tradeIn = (p, slot, got, partner) => {
@@ -310,7 +312,7 @@ describe('social: multiple trades, Meet & Greet joker', () => {
       trades: [...(p.trades || []), { role: 'A', partner, gave, got, receipt: tradeReceipt(gave, got) }],
     };
   };
-  const outsider = (p, skip = []) => fullDeck().find((c) => !p.slots.includes(c) && !(p.given || []).includes(c) && !skip.includes(c));
+  const outsider = (p, skip = []) => fullDeck().find((c) => !p.slots.includes(c) && !(p.given || []).includes(c) && !(p.burned || []).includes(c) && !skip.includes(c));
 
   it('accepts two trades with different partners, rejects a third over the limit and repeat partners', () => {
     let p = dealt('Léa');
@@ -370,5 +372,52 @@ describe('main scanner', () => {
     expect(parseAnyScan(qrPayload('offer', packParts('KH3', 'Léo')))).toMatchObject({ kind: 'offer' });
     expect(parseAnyScan(qrPayload('return', packParts('2C7', 'Mia')))).toMatchObject({ kind: 'return' });
     expect(parseAnyScan('https://example.com/other')).toBe(null);
+  });
+});
+
+describe('deal two, keep one (rules 2)', () => {
+  it('deals the next two cards of your own deck and burns the one you leave', () => {
+    const p0 = newPlayer('Mia', '🦊');
+    expect(p0.rules).toBe(RULES_VERSION);
+    const deck = shuffledDeck('Mia');
+    const d = dealTwo(p0);
+    expect(d.cards).toEqual(deck.slice(0, 2));
+    expect(d.deckPos).toBe(2);
+    const p1 = playStation(p0, 3, 1); // a Secret Dealer: took the hidden card
+    expect(p1.slots[3]).toBe(deck[1]);
+    expect(p1.burned).toEqual([deck[0]]);
+    expect(p1.deal).toBe(null);
+    // the next station continues after both cards
+    expect(dealTwo(p1).cards).toEqual(deck.slice(2, 4));
+  });
+  it('flags a hand that burned too few or too many cards', () => {
+    let p = newPlayer('Noé', '🐼');
+    for (let i = 0; i < 5; i++) p = playStation(p, i, 1);
+    expect(verifyHand(p).ok).toBe(true);
+    // keeping both cards of a deal (no burn) is caught
+    expect(verifyHand({ ...p, burned: p.burned.slice(1) }).ok).toBe(false);
+    // digging deeper: extra burns to fish for better cards
+    const extra = shuffledDeck('Noé')[10];
+    const dig = { ...p, burned: [...p.burned, extra], deckPos: 11 };
+    expect(verifyHand(dig).problems).toContain('burn');
+  });
+  it('keeps an open deal in the save code, so reloading cannot re-deal', () => {
+    let p = playStation(newPlayer('Léo', '🐸'), 0, 0);
+    const d = dealTwo(p);
+    p = { ...p, deckPos: d.deckPos, deal: { station: 1, cards: d.cards } };
+    const back = decodeSave(encodeSave(p)).player;
+    expect(back.deal).toEqual({ station: 1, cards: d.cards });
+    expect(back.rules).toBe(RULES_VERSION);
+    expect(back.burned).toEqual(p.burned);
+    expect(verifyHand(back).ok).toBe(true);
+  });
+  it('still accepts hands played under the old one-card rules', () => {
+    let p = { ...newPlayer('Ancien', '🦊'), rules: 1 };
+    for (let i = 0; i < 5; i++) {
+      const r = draw(p);
+      p = { ...p, slots: p.slots.map((c, k) => (k === i ? r.card : c)), deckPos: r.deckPos };
+    }
+    expect(verifyHand(p).ok).toBe(true);
+    expect(decodeSave(encodeSave(p)).player.rules).toBe(1);
   });
 });

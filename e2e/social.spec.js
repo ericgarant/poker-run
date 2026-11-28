@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { settleDeal } from './helpers.js';
 
 async function join(page, name) {
   await page.goto('/');
@@ -6,10 +7,11 @@ async function join(page, name) {
   await page.getByTestId('join-btn').click();
   await expect(page.getByTestId('player-name')).toHaveText(name);
 }
-async function unlock(page, code) {
+async function unlock(page, code, pick = 0) {
   await page.getByTestId('enter-code-btn').click();
   await page.getByTestId('code-input').fill(code);
   await page.getByTestId('unlock-submit').click();
+  await settleDeal(page, pick);
 }
 async function player(browser, testInfo, name, codes = ['SNACKS', 'PHOTOS', 'COUCH']) {
   const ctx = await browser.newContext({ ...testInfo.project.use });

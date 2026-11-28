@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { settleDeal } from './helpers.js';
 
 async function join(page, name = 'Mamie Lise') {
   await page.goto('/');
@@ -6,10 +7,11 @@ async function join(page, name = 'Mamie Lise') {
   await page.getByTestId('join-btn').click();
   await expect(page.getByTestId('player-name')).toHaveText(name);
 }
-async function unlock(page, code) {
+async function unlock(page, code, pick = 0) {
   await page.getByTestId('enter-code-btn').click();
   await page.getByTestId('code-input').fill(code);
   await page.getByTestId('unlock-submit').click();
+  await settleDeal(page, pick);
 }
 
 test('the table: station chips, next-station card, close-up card, sound switch', async ({ page }) => {
@@ -27,6 +29,7 @@ test('the table: station chips, next-station card, close-up card, sound switch',
   await expect(page.getByTestId('code-input')).toHaveAttribute('inputmode', 'numeric');
   await page.getByTestId('code-input').fill('1955');
   await page.getByTestId('unlock-submit').click();
+  await settleDeal(page);
   await expect(page.getByTestId('trail-4')).toHaveAttribute('data-done', '1');
 
   // tap a card in the hand to see it up close

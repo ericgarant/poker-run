@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dealerCode } from './helpers.js';
+import { dealerCode, settleDeal } from './helpers.js';
 
 async function join(page, name) {
   await page.goto('/');
@@ -28,6 +28,7 @@ test('service worker makes the game work offline, including ?code= links', async
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await context.setOffline(true);
   await page.goto('/?code=SNACKS');
+  await settleDeal(page);
   await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes', { timeout: 5000 });
   await context.setOffline(false);
 });
@@ -47,6 +48,7 @@ test('install sheet offers the save code when the player already has cartes', as
   await page.getByTestId('enter-code-btn').click();
   await page.getByTestId('code-input').fill('COUCH');
   await page.getByTestId('unlock-submit').click();
+  await settleDeal(page);
   await page.getByTestId('menu-btn').click();
   await page.getByTestId('settings-install').click();
   await expect(page.getByTestId('install-sheet').getByTestId('save-string')).toHaveValue(/^PR1-/);
@@ -59,6 +61,7 @@ test('a fresh install can restore a saved hand from the welcome screen', async (
   await p1.getByTestId('enter-code-btn').click();
   await p1.getByTestId('code-input').fill('1955');
   await p1.getByTestId('unlock-submit').click();
+  await settleDeal(p1);
   await expect(p1.getByTestId('card-count')).toHaveText('1 / 5 cartes');
   await p1.getByTestId('menu-btn').click();
   const save = await p1.getByTestId('save-string').inputValue();

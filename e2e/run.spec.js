@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dealerCode } from './helpers.js';
+import { dealerCode, settleDeal } from './helpers.js';
 
 async function join(page, name, path = '/') {
   await page.goto(path);
@@ -9,10 +9,11 @@ async function join(page, name, path = '/') {
   await expect(page.getByTestId('player-name')).toHaveText(name);
 }
 
-async function unlock(page, code) {
+async function unlock(page, code, pick = 0) {
   await page.getByTestId('enter-code-btn').click();
   await page.getByTestId('code-input').fill(code);
   await page.getByTestId('unlock-submit').click();
+  await settleDeal(page, pick);
 }
 
 async function noHorizontalScroll(page) {
@@ -48,6 +49,7 @@ test('join, unlock all five stations, duplicate guard, showdown', async ({ page 
   await expect(page.getByTestId('unlock-modal')).toContainText('meilleure blague');
   await page.getByTestId('code-input').fill('1955');
   await page.getByTestId('unlock-submit').click();
+  await settleDeal(page);
   await noHorizontalScroll(page);
   await unlock(page, '2026');
 
@@ -65,6 +67,7 @@ test('join, unlock all five stations, duplicate guard, showdown', async ({ page 
   await page.getByTestId('close-showdown').click();
 
   // progress survives a reload
+  await page.waitForFunction(() => !(history.state && history.state.pokerRunOverlay));
   await page.reload();
   await expect(page.getByTestId('card-count')).toHaveText('5 / 5 cartes');
   const cards = await Promise.all([1, 2, 3, 4, 5].map((n) => cardOf(page, n)));
@@ -74,6 +77,7 @@ test('join, unlock all five stations, duplicate guard, showdown', async ({ page 
 test('?code= QR link auto-unlocks and strips the URL', async ({ page }) => {
   await join(page, 'Aunt May');
   await page.goto('/?code=PHOTOS');
+  await settleDeal(page);
   await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes', { timeout: 4000 });
   expect(await cardOf(page, 2)).not.toBe('');
   expect(page.url()).not.toContain('code=');
@@ -84,6 +88,7 @@ test('code scanned before joining is applied after joining', async ({ page }) =>
   await expect(page.getByText(/Code trouvé.*COUCH/)).toBeVisible();
   await page.getByTestId('name-input').fill('Cousin Vinny');
   await page.getByTestId('join-btn').click();
+  await settleDeal(page);
   await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes', { timeout: 4000 });
   expect(await cardOf(page, 3)).not.toBe('');
 });
