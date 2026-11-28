@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import qrcode from 'qrcode-generator';
+import jsQR from 'jsqr';
 import {
   DEFAULT_CONFIG,
   HAND_CLASS_COUNT,
@@ -11,6 +13,7 @@ import {
   evaluate5,
   formatCode,
   fullDeck,
+  codeFromScan,
   matchStation,
   newPlayer,
   offerCode,
@@ -155,5 +158,42 @@ describe('save string + config', () => {
     expect(matchStation('1955', DEFAULT_CONFIG)).toBe(3);
     expect(matchStation('2026', DEFAULT_CONFIG)).toBe(4);
     expect(matchStation('nope', DEFAULT_CONFIG)).toBe(-1);
+  });
+});
+
+describe('QR scanning', () => {
+  it('extracts station codes from scanned text', () => {
+    expect(codeFromScan('https://ericgarant.github.io/poker-run/?code=SNACKS')).toEqual({ code: 'SNACKS', g: null });
+    expect(codeFromScan('https://x.test/?code=photos&g=abc')).toEqual({ code: 'PHOTOS', g: 'abc' });
+    expect(codeFromScan('https://x.test/?g=abc')).toEqual({ code: null, g: 'abc' });
+    expect(codeFromScan('https://example.com/menu')).toBeNull();
+    expect(codeFromScan(' couch ')).toEqual({ code: 'COUCH', g: null });
+    expect(codeFromScan('1955')).toEqual({ code: '1955', g: null });
+    expect(codeFromScan('WIFI:S:home;T:WPA;P:secret;;')).toBeNull();
+    expect(codeFromScan('')).toBeNull();
+  });
+
+  it('decodes a printed clue-card QR with jsQR (the iOS path)', () => {
+    const url = 'https://ericgarant.github.io/poker-run/?code=SNACKS&g=' + encodeConfig({ ...DEFAULT_CONFIG, words: ['PIZZA', 'TACOS', 'BEANS'] });
+    const qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    const n = qr.getModuleCount();
+    const px = 6;
+    const size = (n + 8) * px;
+    const data = new Uint8ClampedArray(size * size * 4).fill(255);
+    for (let r = 0; r < n; r++)
+      for (let c = 0; c < n; c++)
+        if (qr.isDark(r, c))
+          for (let y = 0; y < px; y++)
+            for (let x = 0; x < px; x++) {
+              const i = (((r + 4) * px + y) * size + (c + 4) * px + x) * 4;
+              data[i] = data[i + 1] = data[i + 2] = 0;
+            }
+    const hit = jsQR(data, size, size);
+    expect(hit && hit.data).toBe(url);
+    const r = codeFromScan(hit.data);
+    expect(r.code).toBe('SNACKS');
+    expect(decodeConfig(r.g).words).toEqual(['PIZZA', 'TACOS', 'BEANS']);
   });
 });

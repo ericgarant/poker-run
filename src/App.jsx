@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import qrcode from 'qrcode-generator';
+import jsQR from 'jsqr';
 import {
   AlertTriangle,
   ArrowLeftRight,
   Check,
   ChevronLeft,
   Copy,
+  Download,
   HelpCircle,
   KeyRound,
   Lock,
@@ -15,9 +17,12 @@ import {
   Printer,
   RotateCcw,
   Save,
+  ScanLine,
   Settings,
+  Share,
   Share2,
   Sparkles,
+  SquarePlus,
   Trophy,
   Undo2,
   X,
@@ -386,6 +391,26 @@ export function matchStation(input, cfg) {
   return -1;
 }
 
+/** Turn a scanned QR payload into { code, g }: a game URL (?code=&g=) or a bare word/PIN. */
+export function codeFromScan(text) {
+  const t = String(text || '').trim();
+  if (!t) return null;
+  if (/^https?:\/\//i.test(t)) {
+    try {
+      const u = new URL(t);
+      const code = u.searchParams.get('code');
+      const g = u.searchParams.get('g');
+      if (code) return { code: normalizeWord(code), g: g || null };
+      if (g) return { code: null, g };
+    } catch {
+      /* not a URL after all */
+    }
+    return null;
+  }
+  const w = normalizeWord(t);
+  return /^[A-Z0-9]{2,16}$/.test(w) ? { code: w, g: null } : null;
+}
+
 /* ---------- Backup / restore save string ---------- */
 
 function chk(str) {
@@ -543,6 +568,55 @@ function isInAppBrowser() {
   if (typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent || '';
   return /FBAN|FBAV|FB_IAB|Instagram|Line\/|Snapchat|Twitter|MicroMessenger|; wv\)|GSA\/|LinkedInApp|Pinterest/i.test(ua);
+}
+
+export function isStandalone() {
+  try {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+  } catch {
+    return false;
+  }
+}
+function isIOS() {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  return /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function isIOSSafari() {
+  const ua = navigator.userAgent || '';
+  return isIOS() && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua) && !isInAppBrowser();
+}
+
+/** Install state: Chrome/Android's deferred prompt (captured early in main.jsx) + installed flag. */
+function useInstall() {
+  const [evt, setEvt] = useState(() => (typeof window !== 'undefined' ? window.__pokerRunInstallPrompt || null : null));
+  const [installed, setInstalled] = useState(isStandalone);
+  useEffect(() => {
+    const onBip = () => setEvt(window.__pokerRunInstallPrompt || null);
+    const onInstalled = () => {
+      setInstalled(true);
+      setEvt(null);
+    };
+    window.addEventListener('pokerrun:installprompt', onBip);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('pokerrun:installprompt', onBip);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+  const promptInstall = async () => {
+    if (!evt) return false;
+    try {
+      evt.prompt();
+      const choice = await evt.userChoice;
+      window.__pokerRunInstallPrompt = null;
+      setEvt(null);
+      return choice && choice.outcome === 'accepted';
+    } catch {
+      return false;
+    }
+  };
+  return { installed, canPrompt: !!evt, promptInstall };
 }
 
 const confettiListeners = new Set();
@@ -888,8 +962,9 @@ function Toast({ toast }) {
 
 const AVATARS = ['🦊', '🐼', '🐸', '🦄', '🐙', '🦁', '🐯', '🐨', '🐵', '🐧', '🦖', '🐢', '🐝', '🦋', '🌻', '🍕', '🚀', '⭐', '🎩', '👑'];
 
-function Welcome({ onJoin, pendingCode, storageOk, inApp }) {
+function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall, onRestore }) {
   const [name, setName] = useState('');
+  const [restoreOpen, setRestoreOpen] = useState(false);
   const [avatar, setAvatar] = useState('🦊');
   const can = name.trim().length >= 1;
   return (
@@ -913,7 +988,8 @@ function Welcome({ onJoin, pendingCode, storageOk, inApp }) {
             <p className="font-bold text-lg">Found code {String(pendingCode).toUpperCase()} 👍</p>
             <p className="mt-1 text-ivory-100/85">
               If you already joined in another browser, go back there and type <b>{String(pendingCode).toUpperCase()}</b> in the
-              “Enter Station Code” box. New here? Join below and we’ll unlock it for you.
+              “Enter Station Code” box (or use <b>Scan Station QR</b> in the home-screen app). New here? Join below and we’ll
+              unlock it for you.
             </p>
           </div>
         )}
@@ -962,6 +1038,34 @@ function Welcome({ onJoin, pendingCode, storageOk, inApp }) {
             <span className="text-2xl">{avatar}</span> Join Party
           </BigButton>
         </form>
+
+        <button className="mt-4 w-full min-h-[48px] underline text-ivory-100/85 font-semibold" onClick={() => setRestoreOpen(true)} data-testid="welcome-restore">
+          Already playing? Restore a saved hand
+        </button>
+
+        {!install.installed && (
+          <button
+            onClick={onInstall}
+            className="btn-press mt-4 w-full min-h-[64px] rounded-2xl bg-white/5 border-2 border-gold-400/50 px-4 flex items-center gap-3 text-left"
+            data-testid="welcome-install"
+          >
+            <Download className="w-6 h-6 text-gold-300 shrink-0" />
+            <span className="flex-1">
+              <span className="block font-bold text-lg leading-tight">Install the app</span>
+              <span className="block text-sm text-ivory-100/75">Home-screen icon, full screen, works offline</span>
+            </span>
+          </button>
+        )}
+
+        <Modal open={restoreOpen} onClose={() => setRestoreOpen(false)} title="Restore a saved hand" icon={<RotateCcw className="w-6 h-6 text-gold-300" />} testId="welcome-restore-modal">
+          <p className="mb-3 text-ivory-100/85">Copy your save code from ☰ → Backup Hand in your other browser, then paste it here.</p>
+          <RestoreForm
+            onRestore={(d) => {
+              setRestoreOpen(false);
+              onRestore(d);
+            }}
+          />
+        </Modal>
       </div>
     </div>
   );
@@ -1552,26 +1656,108 @@ function Showdown({ open, onClose, player }) {
   );
 }
 
-function SettingsModal({ open, onClose, player, config, onRestore, onLeave }) {
-  const [tab, setTab] = useState('backup');
-  const [copied, setCopied] = useState(false);
+/** Save code with Share / Copy buttons (used by Backup and the install sheet). */
+function SaveCodeBox({ player, config }) {
+  const [copied, setCopied] = useState(null);
+  const save = useMemo(() => encodeSave(player, config), [player, config]);
+  const canShare = typeof navigator !== 'undefined' && !!navigator.share;
+  return (
+    <div className="space-y-3">
+      <textarea readOnly value={save} onFocus={(e) => e.target.select()} rows={4} className="w-full rounded-2xl bg-ivory-50 text-ink p-3 font-mono text-base break-all" data-testid="save-string" aria-label="Save code" />
+      {canShare && (
+        <BigButton
+          onClick={async () => {
+            try {
+              await navigator.share({ title: 'My Poker Run hand', text: save });
+            } catch {
+              /* cancelled */
+            }
+          }}
+        >
+          <Share2 className="w-5 h-5" /> Share Save Code
+        </BigButton>
+      )}
+      <BigButton variant={canShare ? 'ivory' : 'gold'} onClick={async () => setCopied(await copyText(save))} testId="copy-save">
+        <Copy className="w-5 h-5" /> {copied ? 'Copied ✓' : 'Copy Save Code'}
+      </BigButton>
+      {copied === false && <p className="text-sm text-ivory-100/60">If copying doesn’t work, tap the box above, Select All, and Copy.</p>}
+    </div>
+  );
+}
+
+/** Paste a PR1- save code, preview it, then restore. */
+function RestoreForm({ onRestore }) {
   const [paste, setPaste] = useState('');
   const [preview, setPreview] = useState(null);
   const [err, setErr] = useState('');
+  return (
+    <div className="space-y-3">
+      <p className="text-ivory-100/85">Paste a save code (it starts with <b>PR1-</b>).</p>
+      <textarea
+        value={paste}
+        onChange={(e) => {
+          setPaste(e.target.value);
+          setPreview(null);
+          setErr('');
+        }}
+        rows={4}
+        autoCapitalize="off"
+        autoCorrect="off"
+        spellCheck={false}
+        placeholder="PR1-…"
+        className="w-full rounded-2xl bg-ivory-50 text-ink p-3 font-mono text-base break-all"
+        data-testid="restore-input"
+        aria-label="Paste save code"
+      />
+      {err && <p role="alert" className="rounded-xl px-3 py-2 bg-red-700/80 font-bold">{err}</p>}
+      {!preview ? (
+        <BigButton
+          disabled={!paste.trim()}
+          testId="check-restore"
+          onClick={() => {
+            const d = decodeSave(paste);
+            if (!d) setErr('That save code isn’t valid. Make sure you copied all of it.');
+            else setPreview(d);
+          }}
+        >
+          <RotateCcw className="w-5 h-5" /> Check Save Code
+        </BigButton>
+      ) : (
+        <div className="rounded-2xl bg-gold-400/15 border border-gold-400/60 p-3 space-y-3">
+          <p className="font-bold text-lg">
+            Restore {preview.player.avatar} {preview.player.name} with {preview.player.slots.filter(Boolean).length} card(s)?
+          </p>
+          <p className="text-sm text-ivory-100/80">This replaces any hand on this phone.</p>
+          <BigButton testId="confirm-restore" onClick={() => onRestore(preview)}>
+            <Check className="w-5 h-5" /> Yes, Restore
+          </BigButton>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SettingsModal({ open, onClose, player, config, onRestore, onLeave, install, onInstall }) {
+  const [tab, setTab] = useState('backup');
   const [leaveArm, setLeaveArm] = useState(false);
-  const save = useMemo(() => (open ? encodeSave(player, config) : ''), [open, player, config]);
   useEffect(() => {
-    if (open) {
-      setCopied(false);
-      setPaste('');
-      setPreview(null);
-      setErr('');
-      setLeaveArm(false);
-    }
+    if (open) setLeaveArm(false);
   }, [open]);
-  const canShare = typeof navigator !== 'undefined' && !!navigator.share;
   return (
     <Modal open={open} onClose={onClose} title="Settings" icon={<Settings className="w-6 h-6 text-gold-300" />} testId="settings-modal">
+      {!install.installed && (
+        <button
+          onClick={onInstall}
+          className="btn-press mb-4 w-full min-h-[64px] rounded-2xl bg-gold-400/15 border-2 border-gold-400/60 px-4 flex items-center gap-3 text-left"
+          data-testid="settings-install"
+        >
+          <Download className="w-6 h-6 text-gold-300 shrink-0" />
+          <span className="flex-1">
+            <span className="block font-bold text-lg leading-tight">Install App</span>
+            <span className="block text-sm text-ivory-100/75">Add Poker Run to your home screen</span>
+          </span>
+        </button>
+      )}
       <div className="grid grid-cols-2 gap-2 mb-4">
         {[
           ['backup', 'Backup Hand'],
@@ -1584,70 +1770,11 @@ function SettingsModal({ open, onClose, player, config, onRestore, onLeave }) {
       </div>
       {tab === 'backup' ? (
         <div className="space-y-3">
-          <p className="text-ivory-100/85">Switching browsers or phones? Save this code somewhere (a text to yourself works), then use <b>Restore Hand</b> in the other browser.</p>
-          <textarea readOnly value={save} onFocus={(e) => e.target.select()} rows={4} className="w-full rounded-2xl bg-ivory-50 text-ink p-3 font-mono text-base break-all" data-testid="save-string" aria-label="Save code" />
-          {canShare && (
-            <BigButton
-              onClick={async () => {
-                try {
-                  await navigator.share({ title: 'My Poker Run hand', text: save });
-                } catch {
-                  /* cancelled */
-                }
-              }}
-            >
-              <Share2 className="w-5 h-5" /> Share Save Code
-            </BigButton>
-          )}
-          <BigButton variant={canShare ? 'ivory' : 'gold'} onClick={async () => setCopied(await copyText(save))} testId="copy-save">
-            <Copy className="w-5 h-5" /> {copied ? 'Copied ✓' : 'Copy Save Code'}
-          </BigButton>
-          {copied === false && <p className="text-sm text-ivory-100/60">If copying doesn’t work, tap the box above, Select All, and Copy.</p>}
+          <p className="text-ivory-100/85">Switching browsers, phones, or moving into the installed app? Save this code somewhere (a text to yourself works), then use <b>Restore Hand</b> there.</p>
+          {open && <SaveCodeBox player={player} config={config} />}
         </div>
       ) : (
-        <div className="space-y-3">
-          <p className="text-ivory-100/85">Paste a save code (it starts with <b>PR1-</b>).</p>
-          <textarea
-            value={paste}
-            onChange={(e) => {
-              setPaste(e.target.value);
-              setPreview(null);
-              setErr('');
-            }}
-            rows={4}
-            autoCapitalize="off"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="PR1-…"
-            className="w-full rounded-2xl bg-ivory-50 text-ink p-3 font-mono text-base break-all"
-            data-testid="restore-input"
-            aria-label="Paste save code"
-          />
-          {err && <p role="alert" className="rounded-xl px-3 py-2 bg-red-700/80 font-bold">{err}</p>}
-          {!preview ? (
-            <BigButton
-              disabled={!paste.trim()}
-              testId="check-restore"
-              onClick={() => {
-                const d = decodeSave(paste);
-                if (!d) setErr('That save code isn’t valid. Make sure you copied all of it.');
-                else setPreview(d);
-              }}
-            >
-              <RotateCcw className="w-5 h-5" /> Check Save Code
-            </BigButton>
-          ) : (
-            <div className="rounded-2xl bg-gold-400/15 border border-gold-400/60 p-3 space-y-3">
-              <p className="font-bold text-lg">
-                Restore {preview.player.avatar} {preview.player.name} with {preview.player.slots.filter(Boolean).length} card(s)?
-              </p>
-              <p className="text-sm text-ivory-100/80">This replaces the hand on this phone.</p>
-              <BigButton testId="confirm-restore" onClick={() => onRestore(preview)}>
-                <Check className="w-5 h-5" /> Yes, Restore
-              </BigButton>
-            </div>
-          )}
-        </div>
+        <RestoreForm key={open ? 'o' : 'c'} onRestore={onRestore} />
       )}
       <div className="mt-8 pt-4 border-t border-white/10">
         {!leaveArm ? (
@@ -1661,6 +1788,209 @@ function SettingsModal({ open, onClose, player, config, onRestore, onLeave }) {
         )}
       </div>
     </Modal>
+  );
+}
+
+function Step({ n, children }) {
+  return (
+    <li className="flex gap-3 items-start">
+      <span className="w-9 h-9 shrink-0 rounded-full bg-gold-400 text-felt-950 font-black text-lg flex items-center justify-center">{n}</span>
+      <span className="pt-1 text-lg leading-snug">{children}</span>
+    </li>
+  );
+}
+
+/** Platform-specific "Add to Home Screen" instructions. */
+function InstallSheet({ open, onClose, player, config }) {
+  const ios = isIOS();
+  const iosSafari = ios && isIOSSafari();
+  return (
+    <Modal open={open} onClose={onClose} title="Install Poker Run" icon={<Download className="w-6 h-6 text-gold-300" />} testId="install-sheet">
+      <div className="space-y-5">
+        {ios && !iosSafari ? (
+          <div className="rounded-2xl bg-red-800/70 border border-red-300/60 p-4">
+            <p className="font-bold text-lg">On iPhone, apps can only be installed from Safari.</p>
+            <p className="mt-1 text-ivory-100/85">Copy the game link, open Safari, paste it, then come back to this screen.</p>
+            <button className="btn-press mt-3 min-h-[48px] px-4 rounded-xl bg-white text-red-800 font-bold inline-flex items-center gap-2" onClick={() => copyText(defaultBaseUrl())}>
+              <Copy className="w-4 h-4" /> Copy game link
+            </button>
+          </div>
+        ) : ios ? (
+          <ol className="space-y-4" data-testid="ios-steps">
+            <Step n={1}>
+              Tap the <b>Share</b> button <Share className="inline w-5 h-5 -mt-1 text-sky-300" /> in Safari’s toolbar (bottom of the screen, or top on iPad).
+            </Step>
+            <Step n={2}>
+              Scroll down and tap <b>Add to Home Screen</b> <SquarePlus className="inline w-5 h-5 -mt-1" />.
+            </Step>
+            <Step n={3}>
+              Tap <b>Add</b>, then open <b>Poker Run</b> from your home screen.
+            </Step>
+          </ol>
+        ) : (
+          <ol className="space-y-4" data-testid="generic-steps">
+            <Step n={1}>
+              Open your browser menu <b>⋮</b> (top-right in Chrome, bottom in Samsung Internet).
+            </Step>
+            <Step n={2}>
+              Tap <b>Install app</b> or <b>Add to Home screen</b>.
+            </Step>
+            <Step n={3}>
+              Open <b>Poker Run</b> from your home screen.
+            </Step>
+          </ol>
+        )}
+
+        <div className="rounded-2xl bg-white/5 border border-white/15 p-4 flex gap-3">
+          <ScanLine className="w-6 h-6 text-gold-300 shrink-0 mt-0.5" />
+          <p className="text-ivory-100/90">
+            In the installed app, use <b>Scan Station QR</b> to scan clue cards. {ios && 'The iPhone Camera app opens links in Safari, not in the app.'}
+          </p>
+        </div>
+
+        {player && player.slots.some(Boolean) && (
+          <div className="rounded-2xl bg-gold-400/10 border border-gold-400/50 p-4 space-y-3">
+            <p className="font-bold text-lg">Already have cards here?</p>
+            <p className="text-ivory-100/85">
+              {ios
+                ? 'The installed app starts empty on iPhone. Copy your save code first, then in the app tap “Restore a saved hand”.'
+                : 'Your cards should carry over. Just in case, copy your save code before installing.'}
+            </p>
+            <SaveCodeBox player={player} config={config} />
+          </div>
+        )}
+        <BigButton variant="ghost" onClick={onClose}>
+          Close
+        </BigButton>
+      </div>
+    </Modal>
+  );
+}
+
+/** Full-screen camera QR scanner: native BarcodeDetector when present, jsQR otherwise (iOS). */
+function ScannerModal({ open, onClose, onResult, onTypeInstead }) {
+  const videoRef = useRef(null);
+  const canvasRef = useRef(null);
+  const resultRef = useRef(onResult);
+  resultRef.current = onResult;
+  const [err, setErr] = useState('');
+  const [hint, setHint] = useState('');
+
+  useEffect(() => {
+    if (!open) return undefined;
+    setErr('');
+    setHint('');
+    let stream = null;
+    let timer = 0;
+    let stopped = false;
+    let detector = null;
+    const stop = () => {
+      clearTimeout(timer);
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      stream = null;
+    };
+    const decodeFrame = async (v) => {
+      if (!v || v.readyState < 2 || !v.videoWidth) return null;
+      if (detector) {
+        const codes = await detector.detect(v);
+        return codes && codes[0] ? codes[0].rawValue : null;
+      }
+      const c = canvasRef.current;
+      const scale = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
+      const w = Math.round(v.videoWidth * scale);
+      const h = Math.round(v.videoHeight * scale);
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(v, 0, 0, w, h);
+      const img = ctx.getImageData(0, 0, w, h);
+      const hit = jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' });
+      return hit ? hit.data : null;
+    };
+    (async () => {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nocam');
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        if (stopped) return stop();
+        const v = videoRef.current;
+        v.srcObject = stream;
+        await v.play().catch(() => {});
+        if (typeof window.BarcodeDetector !== 'undefined') {
+          try {
+            const fmts = await window.BarcodeDetector.getSupportedFormats();
+            if (fmts.includes('qr_code')) detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+          } catch {
+            detector = null;
+          }
+        }
+        const tick = async () => {
+          if (stopped) return;
+          try {
+            const text = await decodeFrame(v);
+            if (text) {
+              const r = codeFromScan(text);
+              if (r) {
+                stopped = true;
+                stop();
+                buzz(40);
+                resultRef.current(r);
+                return;
+              }
+              setHint('That QR code isn’t a Poker Run station card.');
+            }
+          } catch {
+            /* keep trying */
+          }
+          timer = setTimeout(tick, 200);
+        };
+        tick();
+      } catch (e) {
+        setErr(
+          e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
+            ? 'Camera access was blocked. Allow the camera for this app in your phone’s Settings, or type the code instead.'
+            : 'No camera available here. Type the code instead.'
+        );
+      }
+    })();
+    return () => {
+      stopped = true;
+      stop();
+    };
+  }, [open]);
+
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[70] bg-black text-ivory-50 modal-backdrop" data-testid="scanner">
+      <video ref={videoRef} className="absolute inset-0 w-full h-full object-cover" playsInline muted autoPlay aria-hidden="true" />
+      <canvas ref={canvasRef} className="hidden" />
+      <div className="absolute inset-0 flex flex-col">
+        <div className="safe-top safe-x pb-3 flex items-center bg-gradient-to-b from-black/70 to-transparent">
+          <h2 className="flex-1 font-display font-black text-xl">Scan Station QR</h2>
+          <button onClick={onClose} aria-label="Close scanner" className="btn-press w-12 h-12 rounded-full bg-white/15 flex items-center justify-center" data-testid="close-scanner">
+            <X className="w-6 h-6" />
+          </button>
+        </div>
+        <div className="flex-1 flex items-center justify-center px-8">
+          <div className="relative w-full max-w-[280px] aspect-square">
+            {['top-0 left-0 border-t-4 border-l-4 rounded-tl-2xl', 'top-0 right-0 border-t-4 border-r-4 rounded-tr-2xl', 'bottom-0 left-0 border-b-4 border-l-4 rounded-bl-2xl', 'bottom-0 right-0 border-b-4 border-r-4 rounded-br-2xl'].map((c) => (
+              <span key={c} className={`absolute w-12 h-12 border-gold-400 ${c}`} />
+            ))}
+          </div>
+        </div>
+        <div className="safe-x safe-bottom pt-4 bg-gradient-to-t from-black/80 to-transparent space-y-3">
+          {err ? (
+            <p role="alert" className="rounded-xl px-3 py-2 bg-red-700/90 font-bold" data-testid="scanner-error">{err}</p>
+          ) : (
+            <p className="text-center text-lg font-bold">{hint || 'Point your camera at a station’s QR code'}</p>
+          )}
+          <div className="max-w-md mx-auto">
+            <BigButton variant="ivory" onClick={onTypeInstead} testId="scanner-type">
+              <KeyRound className="w-5 h-5" /> Type the code instead
+            </BigButton>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1840,6 +2170,7 @@ function PrintView({ config, onClose }) {
               <div className="font-display font-black text-4xl tracking-widest">{config.words[i]}</div>
               <QRCodeSVG text={`${base}?code=${encodeURIComponent(config.words[i])}${g}`} className="w-36 h-36 mt-3" />
               <p className="mt-2 text-xs text-ink/60">Scan with your phone camera, or type the word into “Enter Station Code”.</p>
+              <p className="mt-1 text-xs text-ink/60">Using the installed app? Tap <b>Scan Station QR</b>.</p>
             </div>
           ))}
           {[0, 1].map((j) => (
@@ -1882,6 +2213,8 @@ export default function App() {
   const [pendingCode, setPendingCode] = useState(() => store.get(KEY_PENDING));
   const [bannerHidden, setBannerHidden] = useState(() => sessionGet(KEY_BANNER) === '1');
   const inApp = useMemo(isInAppBrowser, []);
+  const install = useInstall();
+  const [scanning, setScanning] = useState(false);
   const toastTimer = useRef(0);
   const urlHandled = useRef(false);
 
@@ -1989,6 +2322,35 @@ export default function App() {
     }
   }, [doUnlock, reportUrlUnlock, setConfig]);
 
+  const restoreFrom = (d) => {
+    if (d.config) setConfig({ ...configRef.current, ...d.config });
+    setPlayer(d.player);
+    setRevealed(new Set(d.player.slots.map((c, i) => (c ? i : -1)).filter((i) => i >= 0)));
+    setModal(null);
+    store.del(KEY_PENDING);
+    setPendingCode(null);
+    notify(`Welcome back, ${d.player.name}!`);
+  };
+
+  const openInstall = async () => {
+    if (install.canPrompt) {
+      const ok = await install.promptInstall();
+      if (ok) notify('Installed! Open Poker Run from your home screen.');
+      return;
+    }
+    setModal('install');
+  };
+
+  const onScan = (r) => {
+    setScanning(false);
+    if (r.g) {
+      const c = decodeConfig(r.g, configRef.current);
+      if (c) setConfig({ ...configRef.current, ...c });
+    }
+    if (r.code) setTimeout(() => reportUrlUnlock(doUnlock(r.code)), 250);
+    else notify('Game settings loaded ✓', 'info');
+  };
+
   const join = (name, avatar) => {
     setPlayer(newPlayer(name, avatar));
     setRevealed(new Set());
@@ -2043,10 +2405,11 @@ export default function App() {
     return (
       <>
         <div className="felt-bg">
-          <Welcome onJoin={join} pendingCode={pendingCode} storageOk={store.ok} inApp={inApp} />
+          <Welcome onJoin={join} pendingCode={pendingCode} storageOk={store.ok} inApp={inApp} install={install} onInstall={openInstall} onRestore={restoreFrom} />
           {hostGear}
         </div>
         {hostPanel}
+        <InstallSheet open={modal === 'install'} onClose={() => setModal(null)} player={null} config={config} />
         <ConfettiCanvas />
         <Toast toast={toast} />
       </>
@@ -2069,7 +2432,9 @@ export default function App() {
             <div className="rounded-2xl bg-ivory-50/10 border border-gold-400/50 p-3 flex gap-3 items-start" data-testid="tab-tip">
               <span className="text-2xl" aria-hidden="true">💡</span>
               <p className="flex-1 font-semibold leading-snug">
-                Tip: Keep this tab open in Safari/Chrome and use the ‘Enter Station Code’ button below!
+                {install.installed
+                  ? 'Tip: Use ‘Scan Station QR’ or ‘Enter Station Code’ below. Don’t use the phone’s Camera app: it opens the browser, not this app.'
+                  : 'Tip: Keep this tab open in Safari/Chrome and use the ‘Enter Station Code’ button below!'}
               </p>
               <button
                 aria-label="Hide tip"
@@ -2101,6 +2466,10 @@ export default function App() {
               </span>
             </BigButton>
 
+            <BigButton variant="ghost" onClick={() => setScanning(true)} testId="scan-btn">
+              <ScanLine className="w-6 h-6 text-gold-300" /> Scan Station QR
+            </BigButton>
+
             <BigButton variant={t.offer ? 'gold' : 'ivory'} onClick={() => setModal('trade')} disabled={count < 2 && !t.used && !t.offer} testId="trade-btn">
               {t.used ? <Check className="w-5 h-5" /> : <ArrowLeftRight className="w-5 h-5" />}
               {tradeLabel}
@@ -2130,19 +2499,25 @@ export default function App() {
         onClose={() => setModal(null)}
         player={player}
         config={config}
-        onRestore={(d) => {
-          if (d.config) setConfig({ ...configRef.current, ...d.config });
-          setPlayer(d.player);
-          setRevealed(new Set(d.player.slots.map((c, i) => (c ? i : -1)).filter((i) => i >= 0)));
-          setModal(null);
-          notify(`Welcome back, ${d.player.name}!`);
-        }}
+        onRestore={restoreFrom}
+        install={install}
+        onInstall={openInstall}
         onLeave={() => {
           setPlayer(null);
           setModal(null);
         }}
       />
       {hostPanel}
+      <InstallSheet open={modal === 'install'} onClose={() => setModal(null)} player={player} config={config} />
+      <ScannerModal
+        open={scanning}
+        onClose={() => setScanning(false)}
+        onResult={onScan}
+        onTypeInstead={() => {
+          setScanning(false);
+          setModal('unlock');
+        }}
+      />
       <Showdown open={showdown} onClose={() => setShowdown(false)} player={player} />
       <ConfettiCanvas />
       <Toast toast={toast} />

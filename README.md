@@ -3,7 +3,8 @@
 A phone-first web game for an indoor family poker run. Players find 5 stations around the house, collect 5 cards, can make one in-person trade, and compare hands at a final showdown.
 
 - **100% client-side.** There's no server, no accounts and no external APIs. Progress lives in each phone's `localStorage`.
-- **One file.** `npm run build` produces a single self-contained `dist/index.html`, with React, Tailwind, icons, fonts and the QR encoder all inlined.
+- **One file.** `npm run build` produces a single self-contained `dist/index.html`, with React, Tailwind, icons, fonts and the QR encoder/scanner all inlined. Next to it go the install files: `manifest.webmanifest`, `sw.js` and `icons/`.
+- **Installable.** Players can add the game to their home screen. It then opens full-screen and works offline.
 - **iOS + Android.** It's tested on WebKit (iPhone SE / 14) and Chromium (Pixel 7 / Galaxy S9+ at 320 px wide).
 
 **Live:** https://ericgarant.github.io/poker-run/ (deployed from `main` by GitHub Actions)
@@ -39,12 +40,29 @@ Settings are saved on the host's device. When they differ from the defaults, the
 
 Each player's 52-card deck is shuffled from their name plus the deck salt (cyrb128 → mulberry32 → Fisher–Yates). A player never gets a duplicate card in their own hand, even after a trade. Change the salt for a fresh shuffle at each party.
 
+## Install the app (optional)
+
+The game works fine in a normal browser tab, but players can also install it:
+
+- **iPhone / iPad.** Open the game in **Safari** → tap **Share** → **Add to Home Screen** → **Add**. You can also tap **Install the app** in the game for illustrated steps.
+- **Android.** Tap **Install the app** in the game, which uses Chrome's install prompt. Or use the browser menu **⋮** → **Install app** / **Add to Home screen**.
+
+The installed app works offline, so a dropped Wi-Fi connection won't lose the game.
+
+**Scanning in the installed app:** tap **Scan Station QR** and point at a clue card.
+- On iPhone, don't use the Camera app for this: it always opens links in Safari, and Safari has separate storage from the installed app.
+- On Android, Chrome's installed app shares Chrome's storage, so either way works.
+
+**Moving a hand from the browser into the app (iPhone):**
+1. In Safari, go to ☰ → **Backup Hand** → **Copy Save Code**. The install sheet also offers this.
+2. Open the installed app and tap **Already playing? Restore a saved hand**.
+3. Paste the code.
+
 ## Phone tips (shown in the app too)
 
-- **Keep one tab open in Safari or Chrome.** The iPhone Camera and Android camera/Lens open QR links in the main browser, so the scan lands in the same saved game.
+- **Playing in the browser? Keep one tab open in Safari or Chrome.** The iPhone Camera and Android camera/Lens open QR links in the main browser, so the scan lands in the same saved game.
 - Some in-app browsers (Facebook, Instagram, third-party scanner apps) keep separate storage. The app detects them and shows a warning; typing the code in the main tab always works.
-- **Don't "Add to Home Screen" on iPhone.** Home-screen apps have their own storage, separate from Safari's, so QR scans would land in a different, empty game.
-- **Switching browsers?** Use ☰ → **Backup Hand** to copy a `PR1-…` save code, then **Restore Hand** in the other browser.
+- **Switching browsers or phones?** Use ☰ → **Backup Hand** to copy a `PR1-…` save code, then **Restore Hand** on the other side.
 
 ## Develop
 
@@ -53,7 +71,7 @@ npm install
 npm run dev        # http://localhost:5173 (also on your LAN for phone testing)
 npm test           # unit tests: evaluator, deck, trade codes, save strings
 npx playwright install webkit chromium
-npm run e2e        # end-to-end on iPhone/Android device profiles
+npm run e2e        # end-to-end on iPhone/Android device profiles (incl. install, offline, scanner)
 npm run build      # → dist/index.html (single file, host anywhere)
 ```
 
