@@ -461,3 +461,20 @@ describe('open trades: offer → answer → confirm', () => {
     expect(jokerSwap(q, 1)).toBe(null);
   });
 });
+
+describe('review fixes', () => {
+  it('keeps the trade confirmation in the save code', () => {
+    let p = newPlayer('Ana', '🦊');
+    for (let i = 0; i < 2; i++) p = playStation(p, i, 0);
+    p = { ...p, trade: { confirm: { partner: 'Ben', gave: 'KH', got: '2C', receipt: tradeReceipt('KH', '2C'), code: confirmCode('KH', '2C') } } };
+    expect(decodeSave(encodeSave(p)).player.trade.confirm.code).toBe(confirmCode('KH', '2C'));
+  });
+  it('the Joker refuses a card that sits in an open offer or answer', () => {
+    let p = newPlayer('Lou', '🦊');
+    for (let i = 0; i < 3; i++) p = playStation(p, i, 0);
+    p = { ...p, met: ['Max', 'Zoé', 'Noah'].map((n) => ({ n, a: '🙂', c: helloCode(n) })) };
+    expect(jokerSwap({ ...p, trade: { offer: { card: p.slots[1], slot: 1 } } }, 1)).toBe(null);
+    expect(jokerSwap({ ...p, trade: { pending: { card: p.slots[2], slot: 2, offered: 'AS', partner: 'Max' } } }, 2)).toBe(null);
+    expect(jokerSwap({ ...p, trade: { offer: { card: p.slots[1], slot: 1 } } }, 0)).not.toBe(null);
+  });
+});
