@@ -65,5 +65,21 @@ test('the showdown waits for the player at 5/5', async ({ page }) => {
   await page.waitForTimeout(2500);
   await expect(page.getByTestId('showdown')).toHaveCount(0);
   await page.getByTestId('to-showdown').click();
-  await expect(page.getByTestId('showdown-score')).toBeVisible();
+  await page.getByTestId('reveal-all').click();
+  await expect(page.getByTestId('showdown-score')).toBeVisible({ timeout: 8000 });
+  await expect(page.getByTestId('showdown-medal')).toHaveAttribute('data-medal', /bronze|silver|gold|diamond/);
+  // a second visit goes straight to the result, with a replay link
+  await page.getByTestId('close-showdown').click();
+  await page.getByTestId('showdown-btn').click();
+  await expect(page.getByTestId('showdown')).toHaveAttribute('data-phase', 'final');
+  await page.getByTestId('replay-reveal').click();
+  await expect(page.getByTestId('showdown')).toHaveAttribute('data-phase', 'cards');
+  // tapping each card flips it; the last one starts the drumroll
+  for (const el of await page.locator('[data-testid^="sd-card-"]').all()) await el.click();
+  await expect(page.getByTestId('showdown')).toHaveAttribute('data-phase', /drum|final/);
+  await expect(page.getByTestId('showdown')).toHaveAttribute('data-phase', 'final', { timeout: 8000 });
+  // the host QR is behind a button
+  await expect(page.getByTestId('hand-proof')).toHaveCount(0);
+  await page.getByTestId('toggle-proof').click();
+  await expect(page.getByTestId('hand-proof')).toBeVisible();
 });

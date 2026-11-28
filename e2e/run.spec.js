@@ -58,7 +58,12 @@ test('join, unlock all five stations, duplicate guard, showdown', async ({ page 
   await expect(page.getByTestId('showdown')).toHaveCount(0);
   await page.getByTestId('to-showdown').click();
   await expect(page.getByTestId('showdown')).toBeVisible({ timeout: 6000 });
-  const score = Number(await page.getByTestId('showdown-score').textContent());
+  // the ritual: cards face down until flipped, a drumroll, then the score
+  await expect(page.getByTestId('showdown')).toHaveAttribute('data-phase', 'cards');
+  await page.getByTestId('reveal-all').click();
+  await expect(page.getByTestId('showdown')).toHaveAttribute('data-phase', 'final', { timeout: 8000 });
+  const score = Number(await page.getByTestId('showdown-score').getAttribute('data-score'));
+  await expect(page.getByTestId('showdown-score')).toHaveText(String(score), { timeout: 4000 });
   expect(score).toBeGreaterThanOrEqual(0);
   expect(score).toBeLessThanOrEqual(9999);
   await expect(page.getByTestId('showdown-title')).not.toBeEmpty();

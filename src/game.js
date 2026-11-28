@@ -343,6 +343,11 @@ export function describeHand(ids) {
   return { title: T('high', Math.max(...ranks)), cat: 0, made: false };
 }
 
+/** Medal for a complete hand: bronze (high card, pair), silver (two pair, trips), gold (straight, flush, full house), diamond (quads and better). */
+export function medalFor(cat) {
+  return cat >= 7 ? 'diamond' : cat >= 4 ? 'gold' : cat >= 2 ? 'silver' : 'bronze';
+}
+
 /** Which cards make up the hand (for gold highlights). */
 export function keyCards(ids) {
   const cards = ids.filter(Boolean);

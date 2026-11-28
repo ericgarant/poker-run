@@ -111,7 +111,14 @@ test('host showdown reveal goes from last place to the winner', async ({ browser
     await X.ctx.close();
     return v;
   };
-  const codes = [await hand('Ana'), await hand('Ben'), await hand('Cy')];
+  const partial = async (name) => {
+    const X = await player(browser, testInfo, name, ['SNACKS', 'PHOTOS', 'COUCH']);
+    await X.p.getByTestId('menu-btn').click();
+    const v = await X.p.getByTestId('save-string').inputValue();
+    await X.ctx.close();
+    return v;
+  };
+  const codes = [await hand('Ana'), await hand('Ben'), await hand('Cy'), await partial('Dee')];
   const H = await browser.newContext({ ...testInfo.project.use });
   const h = await H.newPage();
   await h.goto('/');
@@ -124,10 +131,13 @@ test('host showdown reveal goes from last place to the winner', async ({ browser
     await h.getByTestId('check-add').click();
   }
   const rows = h.getByTestId('check-row');
-  await expect(rows).toHaveCount(3);
-  const firstName = (await rows.first().textContent()).match(/Ana|Ben|Cy/)[0];
-  const lastName = (await rows.last().textContent()).match(/Ana|Ben|Cy/)[0];
+  await expect(rows).toHaveCount(4);
+  const complete = rows.filter({ hasNotText: 'Dee' });
+  const firstName = (await complete.first().textContent()).match(/Ana|Ben|Cy/)[0];
+  const lastName = (await complete.last().textContent()).match(/Ana|Ben|Cy/)[0];
   await h.getByTestId('reveal-btn').click();
+  // the unfinished hand is named, not silently dropped
+  await expect(h.getByTestId('reveal-skipped')).toContainText('Dee (3/5 cartes)');
   await h.getByTestId('reveal-next').click();
   await expect(h.getByTestId('reveal-name')).toHaveText(lastName);
   await h.getByTestId('reveal-next').click();

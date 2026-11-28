@@ -76,6 +76,7 @@ import {
   isCustomConfig,
   isDefaultPrompt,
   keyCards,
+  medalFor,
   matchStation,
   newPlayer,
   normalizeCodeInput,
@@ -2182,7 +2183,144 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, c
   );
 }
 
-function Showdown({ open, onClose, player }) {
+const MEDAL_STYLE = {
+  bronze: { bg: 'linear-gradient(160deg,#f0b27a,#a0522d)', ink: '#2a1408' },
+  silver: { bg: 'linear-gradient(160deg,#f4f6f8,#9aa5ae)', ink: '#1b1f22' },
+  gold: { bg: 'linear-gradient(160deg,#fff1b8,#d4a63a)', ink: '#2a1d00' },
+  diamond: { bg: 'linear-gradient(160deg,#e9fbff,#7fd3f0 55%,#b9a7ff)', ink: '#0b2430' },
+};
+
+/** Rounded rectangle path (ctx.roundRect is missing on older iPhones). */
+function rrect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/** Draw a card on a canvas (for the shareable picture). */
+function drawCard(ctx, card, x, y, w, h) {
+  ctx.save();
+  drawCardInner(ctx, card, x, y, w, h);
+  ctx.restore();
+}
+function drawCardInner(ctx, card, x, y, w, h) {
+  const { r, s } = parseCard(card);
+  const red = s === 'H' || s === 'D';
+  const rad = w * 0.09;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 6;
+  rrect(ctx, x, y, w, h, rad);
+  const grd = ctx.createLinearGradient(x, y, x + w, y + h);
+  grd.addColorStop(0, '#fffdf7');
+  grd.addColorStop(1, '#f1e6cc');
+  ctx.fillStyle = grd;
+  ctx.fill();
+  ctx.restore();
+  const ink = red ? '#c4202f' : '#1b1b1f';
+  const suit = (cx, cy, size) => {
+    ctx.save();
+    ctx.translate(cx - size / 2, cy - size / 2);
+    ctx.scale(size / 100, size / 100);
+    ctx.fillStyle = ink;
+    if (s === 'C') {
+      for (const [ccx, ccy, cr] of [[50, 28, 20], [27, 57, 20], [73, 57, 20], [50, 52, 12]]) {
+        ctx.beginPath();
+        ctx.arc(ccx, ccy, cr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fill(new Path2D('M45 52c0 20-5 33-14 43h38c-9-10-14-23-14-43z'));
+    } else ctx.fill(new Path2D(SUIT_PATHS[s]));
+    ctx.restore();
+  };
+  ctx.fillStyle = ink;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.font = `900 ${Math.round(w * 0.26)}px "Playfair Display", Georgia, serif`;
+  ctx.fillText(rankLabel(r), x + w * 0.17, y + h * 0.05);
+  suit(x + w * 0.17, y + h * 0.29, w * 0.16);
+  if (r >= 11 && r <= 13) {
+    ctx.strokeStyle = 'rgba(212,166,58,0.8)';
+    ctx.lineWidth = w * 0.02;
+    ctx.beginPath();
+    ctx.arc(x + w / 2, y + h / 2, w * 0.28, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.font = `900 ${Math.round(w * 0.3)}px "Playfair Display", Georgia, serif`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(rankLabel(r), x + w / 2, y + h / 2 - w * 0.05);
+    suit(x + w / 2, y + h / 2 + w * 0.15, w * 0.14);
+  } else suit(x + w / 2, y + h / 2, w * 0.4);
+}
+
+/** A 1080×1350 picture of the hand to share in the family chat. */
+async function handPicture(player, ev) {
+  try {
+    if (document.fonts && document.fonts.load) await document.fonts.load('900 60px "Playfair Display"');
+  } catch {
+    /* falls back to Georgia */
+  }
+  const W = 1080;
+  const H = 1350;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+  const bg = ctx.createRadialGradient(W / 2, H * 0.35, 50, W / 2, H * 0.4, H * 0.8);
+  bg.addColorStop(0, '#157553');
+  bg.addColorStop(0.5, '#0a4d37');
+  bg.addColorStop(1, '#03241a');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(212,166,58,0.7)';
+  ctx.lineWidth = 6;
+  rrect(ctx, 30, 30, W - 60, H - 60, 40);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#efc75e';
+  ctx.font = '700 40px system-ui, sans-serif';
+  ctx.fillText(tr('sdImgTitle').toUpperCase(), W / 2, 120);
+  ctx.font = '120px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif';
+  ctx.fillText(player.avatar, W / 2, 280);
+  ctx.fillStyle = '#fffdf7';
+  ctx.font = '900 84px "Playfair Display", Georgia, serif';
+  ctx.fillText(player.name, W / 2, 390, W - 120);
+  const cw = 176;
+  const ch = Math.round(cw * 1.4);
+  const gap = 20;
+  const x0 = (W - (cw * 5 + gap * 4)) / 2;
+  fanOrder(player.slots).forEach(({ c: card }, i) => card && drawCard(ctx, card, x0 + i * (cw + gap), 450, cw, ch));
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#f7dc8b';
+  ctx.font = '900 76px "Playfair Display", Georgia, serif';
+  ctx.fillText(ev.title, W / 2, 450 + ch + 120, W - 100);
+  // score pill
+  ctx.fillStyle = '#fffdf7';
+  rrect(ctx, W / 2 - 230, 450 + ch + 170, 460, 150, 40);
+  ctx.fill();
+  ctx.fillStyle = '#1b1b1f';
+  ctx.font = '900 96px system-ui, sans-serif';
+  ctx.fillText(String(ev.score), W / 2, 450 + ch + 280);
+  ctx.fillStyle = '#0a4d37';
+  ctx.font = '700 30px system-ui, sans-serif';
+  ctx.fillText(tr('sdOf'), W / 2, 450 + ch + 308);
+  ctx.fillStyle = '#efc75e';
+  ctx.font = '700 44px system-ui, sans-serif';
+  ctx.fillText(tr(`medal_${medalFor(ev.cat)}`), W / 2, H - 90);
+  return new Promise((res) => c.toBlob((b) => res(b), 'image/png'));
+}
+
+/**
+ * The showdown, as a ritual: cards face down, flip them one by one, a drumroll, then the hand name,
+ * the score rolling up and a medal. Later visits go straight to the result (with a replay link).
+ */
+function Showdown({ open, onClose, player, setPlayer, notify }) {
   const rootRef = useRef(null);
   const closeRef = useRef(null);
   useScrollLock(open);
@@ -2190,8 +2328,59 @@ function Showdown({ open, onClose, player }) {
   const cards = player.slots.filter(Boolean);
   const complete = cards.length === 5;
   const ev = complete ? evaluate5(cards) : null;
-  const partial = describeHand(player.slots);
+  const order = fanOrder(player.slots).filter((x) => x.c);
   const keys = keyCards(player.slots);
+  const [flipped, setFlipped] = useState(() => new Set());
+  const [phase, setPhase] = useState('cards'); // cards | drum | final
+  const [shown, setShown] = useState(0);
+  const [proof, setProof] = useState(false);
+  const timers = useRef([]);
+  const clearTimers = () => {
+    timers.current.forEach((id) => clearTimeout(id));
+    timers.current = [];
+  };
+  const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
+
+  const finish = useCallback(
+    (instant) => {
+      if (!ev) return;
+      setPhase('final');
+      if (instant) {
+        setShown(ev.score);
+        return;
+      }
+      play('win');
+      const medal = medalFor(ev.cat);
+      fireConfetti(medal === 'diamond' || medal === 'gold' ? 2.2 : 1.3);
+      const t0 = performance.now();
+      const step = (t) => {
+        const k = Math.min(1, (t - t0) / 1200);
+        setShown(Math.round(ev.score * (1 - (1 - k) ** 3)));
+        if (k < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+      setPlayer((p) => (p && !p.showdownSeen ? { ...p, showdownSeen: true } : p));
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ev && ev.score, ev && ev.cat]
+  );
+
+  const replay = () => {
+    clearTimers();
+    setFlipped(new Set());
+    setShown(0);
+    setPhase('cards');
+  };
+  useEffect(() => {
+    if (!open) return undefined;
+    setProof(false);
+    if (complete && player.showdownSeen) {
+      setFlipped(new Set(order.map((x) => x.i)));
+      finish(true);
+    } else replay();
+    return clearTimers;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -2217,9 +2406,48 @@ function Showdown({ open, onClose, player }) {
     };
   }, [open]);
 
+  const flip = (i) => {
+    if (phase !== 'cards' || flipped.has(i)) return;
+    play('flip');
+    const next = new Set(flipped).add(i);
+    setFlipped(next);
+    if (complete && next.size === 5) {
+      setPhase('drum');
+      later(() => play('drum'), 250);
+      later(() => finish(false), 1800);
+    }
+  };
+  // flip() reads `flipped` from its render; the staggered calls need the latest set
+  const flipRef = useRef(flip);
+  flipRef.current = flip;
+  const share = async () => {
+    try {
+      const blob = await handPicture(player, ev);
+      if (!blob) return;
+      const file = new File([blob], 'poker-run-main.png', { type: 'image/png' });
+      const text = tr('sdShareText', { hand: ev.title, score: ev.score });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], text });
+        return;
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'poker-run-main.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch (e) {
+      if (!e || e.name !== 'AbortError') notify(tr('sdShareFail'), 'bad');
+    }
+  };
+
   if (!open) return null;
+  const medal = ev ? medalFor(ev.cat) : null;
+  const liveTitle = describeHand(order.filter((x) => flipped.has(x.i)).map((x) => x.c)).title;
   return (
-    <div ref={rootRef} role="dialog" aria-modal="true" aria-label={tr('showdownLbl')} className="fixed inset-0 z-[60] felt-bg overflow-y-auto modal-backdrop" data-testid="showdown">
+    <div ref={rootRef} role="dialog" aria-modal="true" aria-label={tr('showdownLbl')} className="fixed inset-0 z-[60] felt-bg overflow-y-auto modal-backdrop" data-testid="showdown" data-phase={phase}>
       <div className="min-h-full safe-top safe-bottom safe-x flex flex-col">
         <div className="max-w-2xl w-full mx-auto flex justify-between items-center">
           <span className="uppercase tracking-[0.18em] text-gold-300 font-bold text-sm">{tr('showdownLbl')}</span>
@@ -2227,41 +2455,99 @@ function Showdown({ open, onClose, player }) {
             <X className="w-6 h-6" />
           </button>
         </div>
-        <div className="max-w-2xl w-full mx-auto flex-1 flex flex-col items-center justify-center text-center py-4">
-          <div className="w-24 h-24 rounded-full bg-ivory-50/10 ring-4 ring-gold-400 flex items-center justify-center text-6xl glow">{player.avatar}</div>
-          <h2 className="mt-3 font-display font-black text-4xl break-words max-w-full">{player.name}</h2>
-          <div className="mt-5 w-full grid grid-cols-5 gap-2 sm:gap-3">
-            {player.slots.map((c, i) => (
-              <div key={i} className="aspect-[5/7]">
-                {c ? <CardFace card={c} size="sm" highlight={keys.has(c)} /> : <CardBack station={i + 1} size="sm" />}
-              </div>
+        <div className="max-w-2xl w-full mx-auto flex-1 flex flex-col items-center justify-center text-center py-2">
+          <div className="flex items-center gap-3">
+            <div className="w-14 h-14 rounded-full bg-ivory-50/10 ring-4 ring-gold-400 flex items-center justify-center text-4xl">{player.avatar}</div>
+            <h2 className="font-display font-black text-3xl break-words text-left">{player.name}</h2>
+          </div>
+          {complete && phase === 'cards' && <p className="mt-3 font-bold text-ivory-100/90">{tr('sdTapEach')}</p>}
+          <div className="mt-4 w-full grid grid-cols-5 gap-2 sm:gap-3">
+            {(complete ? order : player.slots.map((c, i) => ({ c, i }))).map(({ c, i }) => (
+              <button
+                key={i}
+                type="button"
+                className="aspect-[5/7] btn-press"
+                onClick={() => complete && flip(i)}
+                disabled={!complete || flipped.has(i) || phase !== 'cards'}
+                aria-label={complete && !flipped.has(i) ? tr('dealCardAria', { n: order.findIndex((x) => x.i === i) + 1 }) : c ? cardName(c) : tr('stationLocked', { n: i + 1 })}
+                data-testid={`sd-card-${i + 1}`}
+              >
+                {!c ? (
+                  <CardBack station={i + 1} size="sm" />
+                ) : complete ? (
+                  <CardSlot station={i + 1} card={c} revealed={flipped.has(i)} highlight={phase === 'final' && keys.has(c)} size="sm" />
+                ) : (
+                  <CardFace card={c} size="sm" highlight={keys.has(c)} />
+                )}
+              </button>
             ))}
           </div>
-          <div className="mt-6 font-display font-black text-3xl sm:text-4xl gold-text leading-tight" data-testid="showdown-title">
-            {complete ? ev.title : partial.title}
-          </div>
-          {complete ? (
-            <div className="mt-4 rounded-3xl bg-ivory-50 text-ink px-6 py-3 ring-4 ring-gold-400">
-              <div className="text-sm uppercase tracking-[0.18em] font-bold text-felt-700">{tr('handScore')}</div>
-              <div className="font-sans font-black text-6xl leading-none tabular-nums" data-testid="showdown-score">{ev.score}</div>
-              <div className="text-sm text-ink/75 mt-2 max-w-[18rem]">{tr('scoreNote')}</div>
+          {!complete ? (
+            <>
+              <div className="mt-5 font-display font-black text-3xl gold-text leading-tight" data-testid="showdown-title">
+                {describeHand(player.slots).title}
+              </div>
+              <div className="mt-3 rounded-2xl bg-white/10 px-5 py-3 font-bold text-lg" data-testid="showdown-incomplete">
+                {tr('incomplete', { n: cards.length })}
+              </div>
+            </>
+          ) : phase === 'cards' ? (
+            <>
+              <div className="mt-5 font-display font-black text-2xl text-ivory-100/90 min-h-[2.5rem]">{flipped.size ? liveTitle : ''}</div>
+              <div className="mt-3 w-full max-w-xs">
+                <BigButton variant="ivory" onClick={() => order.filter((x) => !flipped.has(x.i)).forEach((x, k) => later(() => flipRef.current(x.i), k * 260))} testId="reveal-all">
+                  {tr('sdRevealAll')}
+                </BigButton>
+              </div>
+            </>
+          ) : phase === 'drum' ? (
+            <div className="mt-6 font-display font-black text-3xl text-gold-300 animate-pulse" data-testid="showdown-drum">
+              {tr('sdDrum')}
             </div>
           ) : (
-            <div className="mt-4 rounded-2xl bg-white/10 px-5 py-3 font-bold text-lg" data-testid="showdown-incomplete">
-              {tr('incomplete', { n: cards.length })}
+            <>
+              <div className="mt-5 font-display font-black text-3xl sm:text-4xl gold-text leading-tight land" data-testid="showdown-title">
+                {ev.title}
+              </div>
+              <div className="mt-4 flex items-center gap-3">
+                <div className="rounded-3xl bg-ivory-50 text-ink px-6 py-2 ring-4 ring-gold-400">
+                  <div className="text-xs uppercase tracking-[0.18em] font-bold text-felt-700">{tr('handScore')}</div>
+                  <div className="font-sans font-black text-5xl leading-none tabular-nums" data-testid="showdown-score" data-score={ev.score}>
+                    {shown}
+                  </div>
+                  <div className="text-xs font-bold text-ink/70">{tr('sdOf')}</div>
+                </div>
+                <div className="w-24 h-24 rounded-full flex items-center justify-center text-center font-bold text-sm leading-tight px-2 shadow-lg ring-4 ring-white/40 land" style={{ background: MEDAL_STYLE[medal].bg, color: MEDAL_STYLE[medal].ink }} data-testid="showdown-medal" data-medal={medal}>
+                  {tr(`medal_${medal}`)}
+                </div>
+              </div>
+              <p className="mt-2 text-sm text-ivory-100/80 max-w-[20rem]">{tr('scoreNote')}</p>
+              <button type="button" className="mt-1 min-h-[44px] underline text-sm text-ivory-100/80" onClick={replay} data-testid="replay-reveal">
+                {tr('sdReplay')}
+              </button>
+            </>
+          )}
+          {proof && <HandProof player={player} />}
+        </div>
+        <div className="max-w-md w-full mx-auto space-y-2 pb-2">
+          {complete && phase === 'final' && (
+            <div className="grid grid-cols-2 gap-2">
+              <BigButton onClick={share} testId="share-hand" className="!text-base !px-2">
+                <Share2 className="w-5 h-5" /> {tr('sdShare')}
+              </BigButton>
+              <BigButton onClick={() => fireConfetti(2.2)} variant="ivory" testId="celebrate" className="!text-base !px-2">
+                <PartyPopper className="w-5 h-5" /> {tr('celebrate')}
+              </BigButton>
             </div>
           )}
-          <HandProof player={player} />
-        </div>
-        <div className="max-w-md w-full mx-auto space-y-3 pb-2">
-          {complete && (
-            <BigButton onClick={() => fireConfetti(2.2)} testId="celebrate">
-              <PartyPopper className="w-6 h-6" /> {tr('celebrate')}
+          {(phase === 'final' || !complete) && (
+            <BigButton variant="ghost" onClick={() => setProof((v) => !v)} testId="toggle-proof">
+              <ShieldCheck className="w-5 h-5" /> {proof ? tr('sdHideHost') : tr('sdShowHost')}
             </BigButton>
           )}
-          <BigButton variant={complete ? 'ghost' : 'gold'} onClick={onClose}>
+          <button type="button" onClick={onClose} className="w-full min-h-[48px] font-bold underline text-ivory-100/90 flex items-center justify-center gap-1" data-testid="back-to-cards">
             <ChevronLeft className="w-5 h-5" /> {tr('backToCards')}
-          </BigButton>
+          </button>
         </div>
       </div>
     </div>
@@ -2983,7 +3269,7 @@ function HelloModal({ open, onClose, player, setPlayer, config, onCardChanged, n
 }
 
 /** Host's big-screen ending: reveal players from last place to first, winner last with confetti. */
-function RevealOverlay({ open, onClose, entries }) {
+function RevealOverlay({ open, onClose, entries, skipped = [] }) {
   const rootRef = useRef(null);
   const closeRef = useRef(null);
   useScrollLock(open);
@@ -3007,25 +3293,29 @@ function RevealOverlay({ open, onClose, entries }) {
     if (step >= n - tiedTop) {
       // drumroll countdown before the winner
       setCount(3);
+      play('drum');
       let k = 3;
       const id = setInterval(() => {
         k -= 1;
         setCount(k);
+        if (k > 0) play('drum');
         if (k === 0) {
           clearInterval(id);
           setStep(n);
+          play('win');
           fireConfetti(2.4);
           setTimeout(() => fireConfetti(2.4), 700);
         }
       }, 800);
       return;
     }
+    play('flip');
     setStep((s) => Math.min(n, s + 1));
   };
   if (!open) return null;
   return (
     <div ref={rootRef} role="dialog" aria-modal="true" aria-label={tr('revealTitle')} className="fixed inset-0 z-[80] felt-bg overflow-y-auto modal-backdrop" data-testid="reveal">
-      <div className="min-h-full safe-top safe-x flex flex-col max-w-5xl mx-auto">
+      <div className="min-h-full safe-top safe-x flex flex-col max-w-[min(96vw,160vh)] mx-auto" style={{ fontSize: 'clamp(15px, min(2.1vw, 2.9vh), 40px)' }}>
         <div className="flex items-center justify-between">
           <span className="uppercase tracking-[0.18em] text-gold-300 font-bold text-sm">{tr('revealTitle')}</span>
           <button ref={closeRef} onClick={onClose} aria-label={tr('close')} className="btn-press w-12 h-12 rounded-full bg-white/10 flex items-center justify-center" data-testid="reveal-close">
@@ -3034,47 +3324,53 @@ function RevealOverlay({ open, onClose, entries }) {
         </div>
         <div className="flex-1 flex flex-col items-center justify-center text-center py-2" aria-live="polite">
           {count > 0 ? (
-            <div className="font-sans font-black text-[9rem] leading-none gold-text pop-in" key={count} data-testid="reveal-count">
+            <div className="font-sans font-black text-[9em] leading-none gold-text pop-in" key={count} data-testid="reveal-count">
               {count}
             </div>
           ) : current ? (
             <div className="w-full pop-in" key={step} data-testid="reveal-current">
-              <div className={`font-display font-black ${isWinner ? 'text-5xl [@media(min-width:1024px)_and_(min-height:820px)]:text-7xl gold-text' : 'text-3xl [@media(min-width:1024px)_and_(min-height:820px)]:text-5xl text-gold-300'}`}>
+              <div className={`font-display font-black ${isWinner ? 'text-[3em] gold-text' : 'text-[2em] text-gold-300'}`}>
                 {isWinner ? (tie ? tr('revealTie') : tr('revealWinner')) : tr('revealPlace', { n: n - step + 1 })}
               </div>
               <div className={`mt-2 grid gap-4 ${isWinner && tie ? 'sm:grid-cols-2' : ''}`}>
                 {(isWinner ? entries.slice(0, tiedTop) : [current]).map((e) => (
                   <div key={e.p.name}>
                     <div
-                      className={`mx-auto w-20 h-20 [@media(min-width:1024px)_and_(min-height:820px)]:w-32 [@media(min-width:1024px)_and_(min-height:820px)]:h-32 [@media(max-height:480px)]:hidden rounded-full bg-ivory-50/10 ring-4 ring-gold-400 flex items-center justify-center text-5xl [@media(min-width:1024px)_and_(min-height:820px)]:text-7xl ${isWinner ? 'glow' : ''}`}
+                      className={`mx-auto [@media(max-height:480px)]:hidden rounded-full bg-ivory-50/10 ring-4 ring-gold-400 flex items-center justify-center text-[3em] ${isWinner ? 'glow' : ''}`}
+                      style={{ width: '1.5em', height: '1.5em' }}
                     >
                       {e.p.avatar}
                     </div>
-                    <div className="mt-1 font-display font-black text-4xl [@media(min-width:1024px)_and_(min-height:820px)]:text-6xl break-words" data-testid="reveal-name">
+                    <div className="mt-1 font-display font-black text-[2.4em] leading-tight break-words" data-testid="reveal-name">
                       {e.p.name}
                     </div>
-                    <div className="mt-2 mx-auto max-w-md [@media(max-height:820px)]:max-w-sm [@media(min-width:1024px)_and_(min-height:820px)]:max-w-xl grid grid-cols-5 gap-2">
+                    <div className="mt-2 mx-auto w-[min(92vw,62vh)] grid grid-cols-5 gap-[1.5%]">
                       {e.p.slots.map((c, i) => (
                         <div key={i} className="aspect-[5/7]">
                           {c ? <CardFace card={c} size="sm" highlight={isWinner} /> : <CardBack station={i + 1} size="sm" />}
                         </div>
                       ))}
                     </div>
-                    <div className="mt-2 font-display font-black text-2xl [@media(min-width:1024px)_and_(min-height:820px)]:text-4xl">{e.h.title}</div>
-                    <div className="font-sans font-black text-5xl [@media(min-width:1024px)_and_(min-height:820px)]:text-7xl tabular-nums" data-testid="reveal-score">{e.h.score}</div>
+                    <div className="mt-2 font-display font-black text-[1.7em]">{e.h.title}</div>
+                    <div className="font-sans font-black text-[3em] leading-none tabular-nums" data-testid="reveal-score">{e.h.score}</div>
                   </div>
                 ))}
               </div>
             </div>
           ) : (
             <div>
-              <div className="font-display font-black text-5xl gold-text">{tr('revealReady')}</div>
-              <p className="mt-2 text-lg text-ivory-100/90">{tr('revealHint', { n })}</p>
+              <div className="font-display font-black text-[3em] gold-text">{tr('revealReady')}</div>
+              <p className="mt-2 text-[1.2em] text-ivory-100/90">{tr('revealHint', { n })}</p>
+              {skipped.length > 0 && (
+                <p className="mt-2 text-[1em] text-ivory-100/80" data-testid="reveal-skipped">
+                  {tr('revealSkipped', { names: skipped.join(', ') })}
+                </p>
+              )}
             </div>
           )}
         </div>
         {shown.length > (isWinner ? tiedTop : 1) && (
-          <ol className="mb-2 space-y-1 text-ivory-100/90 [@media(min-width:1024px)_and_(min-height:820px)]:text-xl" data-testid="reveal-list">
+          <ol className="mb-2 space-y-1 text-ivory-100/90 text-[1.1em]" data-testid="reveal-list">
             {shown.slice(isWinner ? tiedTop : 1, (isWinner ? tiedTop : 1) + 3).map((e) => (
               <li key={e.p.name} className="flex items-center gap-2">
                 <span className="w-8 text-right font-sans font-black tabular-nums text-gold-300">{entries.indexOf(e) + 1}</span>
@@ -3252,7 +3548,14 @@ function HostCheckModal({ open, onClose, config }) {
           )}
         </div>
       </Modal>
-      <RevealOverlay open={open && revealing} onClose={() => setRevealing(false)} entries={rows.filter((r) => r.ok && r.complete)} />
+      <RevealOverlay
+        open={open && revealing}
+        onClose={() => setRevealing(false)}
+        entries={rows.filter((r) => r.ok && r.complete)}
+        skipped={rows
+          .filter((r) => !(r.ok && r.complete))
+          .map((r) => (r.complete ? tr('revealSkipBad', { name: r.p.name }) : tr('revealSkipIncomplete', { name: r.p.name, n: r.p.slots.filter(Boolean).length })))}
+      />
       <ScannerModal
         open={open && scanning}
         testId="check-scanner"
@@ -4112,6 +4415,8 @@ export default function App() {
           }
         }}
         player={player}
+        setPlayer={setPlayer}
+        notify={notify}
       />
       <ConfettiCanvas />
       <Toast toast={toast} onDismiss={() => setToast(null)} />
