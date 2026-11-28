@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { dealerCode } from './helpers.js';
 
 async function join(page, name) {
   await page.goto('/');
@@ -56,7 +57,7 @@ test('a fresh install can restore a saved hand from the welcome screen', async (
   const p1 = await c1.newPage();
   await join(p1, 'Safari Sam');
   await p1.getByTestId('enter-code-btn').click();
-  await p1.getByTestId('code-input').fill('1955');
+  await p1.getByTestId('code-input').fill(dealerCode(0, 'Safari Sam'));
   await p1.getByTestId('unlock-submit').click();
   await expect(p1.getByTestId('card-count')).toHaveText('1 / 5 cards');
   await p1.getByTestId('menu-btn').click();
