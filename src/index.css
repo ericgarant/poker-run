@@ -423,3 +423,30 @@ select {
   user-select: none;
   -webkit-user-select: none;
 }
+
+/* The Joker card waiting on the table. */
+.joker-card {
+  flex-shrink: 0;
+  width: 58px;
+  height: 80px;
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: #2a1d00;
+  background: linear-gradient(160deg, #fff6d6 0%, #f7dc8b 45%, #d4a63a 100%);
+  box-shadow: 0 0 0 2px #fff3c4, 0 0 18px rgba(239, 199, 94, 0.7), 0 6px 14px rgba(0, 0, 0, 0.45);
+  transform-origin: 50% 50%;
+  position: relative;
+  z-index: 40;
+  animation: joker-glow 2.2s ease-in-out infinite;
+}
+@keyframes joker-glow {
+  0%, 100% { box-shadow: 0 0 0 2px #fff3c4, 0 0 10px rgba(239, 199, 94, 0.5), 0 6px 14px rgba(0, 0, 0, 0.45); }
+  50% { box-shadow: 0 0 0 2px #fff3c4, 0 0 26px rgba(239, 199, 94, 0.95), 0 6px 14px rgba(0, 0, 0, 0.45); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .joker-card { animation: none; }
+}
