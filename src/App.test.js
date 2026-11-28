@@ -48,6 +48,11 @@ import {
   jokerSwap,
   handToNumbers,
   handFromNumbers,
+  encodeHandCode,
+  decodeHandCode,
+  decodeAnyHand,
+  base45Encode,
+  base45Decode,
 } from './App.jsx';
 
 const h = (s) => s.split(' ');
@@ -497,5 +502,74 @@ describe('card clashes in trades', () => {
     expect(handFromNumbers(handToNumbers(['AS', 'KH', '2C']))).toEqual(['AS', 'KH', '2C']);
     expect(handFromNumbers('')).toEqual([]);
     expect(handFromNumbers(undefined)).toEqual([]);
+  });
+});
+
+describe('compact hand code for the host QR', () => {
+  /** A busy end-of-party hand: 5 cards, 5 burned, 2 trades, 3 hellos, a Joker. */
+  const busyHand = () => {
+    let p = newPlayer('Grand-maman Rose', '🦊');
+    for (let i = 0; i < 5; i++) p = playStation(p, i, i % 2);
+    const out = fullDeck().filter((c) => !p.slots.includes(c) && !p.burned.includes(c));
+    p = {
+      ...p,
+      slots: [out[0], out[1], ...p.slots.slice(2)],
+      given: [p.slots[0], p.slots[1]],
+      trades: [
+        { role: 'A', partner: 'Bobby Tremblay', gave: p.slots[0], got: out[0], receipt: tradeReceipt(p.slots[0], out[0]) },
+        { role: 'B', partner: 'Tante Lise', gave: p.slots[1], got: out[1], receipt: tradeReceipt(out[1], p.slots[1]) },
+      ],
+      met: ['Max', 'Zoé', 'Noah'].map((n) => ({ n, a: '🐼', c: helloCode(n) })),
+    };
+    return jokerSwap(p, 4);
+  };
+  it('base45 round-trips any bytes', () => {
+    for (const bytes of [[], [0], [255], [0, 0], [255, 255], [1, 2, 3, 250, 251, 7, 9]]) {
+      expect([...base45Decode(base45Encode(Uint8Array.from(bytes)))]).toEqual(bytes);
+    }
+    expect(base45Decode('abc')).toBe(null);
+  });
+  it('carries everything the host check verifies, in about a third of the save code', () => {
+    const p = busyHand();
+    const code = encodeHandCode(p);
+    expect(code).toMatch(/^PH1\.[0-9A-Z $%*+\-./:]+$/);
+    expect(code.length).toBeLessThan(encodeSave(p).length / 2);
+    const back = decodeHandCode(code).player;
+    expect(back.name).toBe('Grand-maman Rose');
+    expect(back.avatar).toBe('🦊');
+    expect(back.slots).toEqual(p.slots);
+    expect(back.burned).toEqual(p.burned);
+    expect(back.discarded).toEqual(p.discarded);
+    expect(back.trades.map((x) => x.receipt)).toEqual(p.trades.map((x) => x.receipt));
+    expect(verifyHand(back)).toEqual(verifyHand(p));
+    expect(verifyHand(back).ok).toBe(true);
+    // a changed character is rejected
+    const bad = code.slice(0, -1) + (code.endsWith('0') ? '1' : '0');
+    expect(decodeHandCode(bad)).toBe(null);
+    // the host still accepts full save codes too
+    expect(decodeAnyHand(encodeSave(p)).player.name).toBe('Grand-maman Rose');
+    expect(readQr('hand', qrPayload('hand', code))).toBe(code);
+  });
+  it('makes a QR that decodes even at 3 pixels per dot', () => {
+    const text = qrPayload('hand', encodeHandCode(busyHand()));
+    const qr = qrcode(0, 'M');
+    qr.addData(text, 'Alphanumeric');
+    qr.make();
+    const n = qr.getModuleCount();
+    expect(n).toBeLessThanOrEqual(53); // the old save-code QR was 89 dots across
+    const px = 3;
+    const size = (n + 8) * px;
+    const data = new Uint8ClampedArray(size * size * 4).fill(255);
+    for (let r = 0; r < n; r++)
+      for (let c = 0; c < n; c++)
+        if (qr.isDark(r, c))
+          for (let y = 0; y < px; y++)
+            for (let x = 0; x < px; x++) {
+              const i = (((r + 4) * px + y) * size + (c + 4) * px + x) * 4;
+              data[i] = data[i + 1] = data[i + 2] = 0;
+            }
+    const hit = jsQR(data, size, size);
+    expect(hit && hit.data).toBe(text);
+    expect(verifyHand(decodeAnyHand(readQr('hand', hit.data)).player).ok).toBe(true);
   });
 });

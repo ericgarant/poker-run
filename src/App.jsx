@@ -72,6 +72,8 @@ import {
   drawNext,
   encodeConfig,
   encodeSave,
+  encodeHandCode,
+  decodeAnyHand,
   evaluate5,
   formatCode,
   helloCode,
@@ -435,17 +437,18 @@ function MiniHand({ cards, size = 'xs', width = 'w-9' }) {
   );
 }
 
-function QRCodeSVG({ text, className = 'w-32 h-32' }) {
+function QRCodeSVG({ text, className = 'w-32 h-32', ecl = 'M' }) {
   const { path, n } = useMemo(() => {
-    const qr = qrcode(0, 'M');
-    qr.addData(text);
+    const qr = qrcode(0, ecl);
+    // Uppercase, digits and a few signs fit QR's alphanumeric mode: about 40% fewer dots than bytes.
+    qr.addData(text, /^[0-9A-Z $%*+\-./:]+$/.test(text) ? 'Alphanumeric' : 'Byte');
     qr.make();
     const count = qr.getModuleCount();
     let d = '';
     for (let r = 0; r < count; r++)
       for (let c = 0; c < count; c++) if (qr.isDark(r, c)) d += `M${c + 4} ${r + 4}h1v1h-1z`;
     return { path: d, n: count + 8 };
-  }, [text]);
+  }, [text, ecl]);
   return (
     <svg viewBox={`0 0 ${n} ${n}`} className={className} shapeRendering="crispEdges" role="img" aria-label="QR code">
       <rect width={n} height={n} fill="#fff" />
@@ -2603,7 +2606,7 @@ function Showdown({ open, onClose, player, setPlayer, notify }) {
               </button>
             </>
           )}
-          {proof && <HandProof player={player} />}
+          {proof && <HandProof player={player} onClose={() => setProof(false)} />}
         </div>
         <div className="max-w-md w-full mx-auto space-y-2 pb-2">
           {complete && phase === 'final' && (
@@ -2617,7 +2620,7 @@ function Showdown({ open, onClose, player, setPlayer, notify }) {
             </div>
           )}
           {(phase === 'final' || !complete) && (
-            <BigButton variant="ghost" onClick={() => setProof((v) => !v)} testId="toggle-proof">
+            <BigButton variant="ghost" onClick={() => setProof(true)} testId="toggle-proof">
               <ShieldCheck className="w-5 h-5" /> {proof ? tr('sdHideHost') : tr('sdShowHost')}
             </BigButton>
           )}
@@ -2920,7 +2923,7 @@ function ScannerModal({ open, onClose, onResult, onTypeInstead, parse = codeFrom
         return codes && codes[0] ? codes[0].rawValue : null;
       }
       const c = canvasRef.current;
-      const scale = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
+      const scale = Math.min(1, 1024 / Math.max(v.videoWidth, v.videoHeight));
       const w = Math.round(v.videoWidth * scale);
       const h = Math.round(v.videoHeight * scale);
       c.width = w;
@@ -2934,7 +2937,8 @@ function ScannerModal({ open, onClose, onResult, onTypeInstead, parse = codeFrom
     (async () => {
       try {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nocam');
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+        const video = { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } };
+        stream = await navigator.mediaDevices.getUserMedia({ video, audio: false }).catch(() => navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }));
         if (stopped) return stop();
         const v = videoRef.current;
         v.srcObject = stream;
@@ -3156,13 +3160,27 @@ function DealerModal({ open, onClose, config }) {
 }
 
 /** Proof of a player's hand, for the host to scan at the showdown. */
-function HandProof({ player }) {
+/** "Pour l'hôte": the hand as a big QR (compact code) on a white screen, easy to scan from arm's length. */
+function HandProof({ player, onClose }) {
+  const rootRef = useRef(null);
+  const closeRef = useRef(null);
+  useOverlay(true, onClose, rootRef, closeRef);
+  const code = useMemo(() => qrPayload('hand', encodeHandCode(player)), [player]);
   return (
-    <div className="mt-4 rounded-2xl bg-ivory-50 text-ink p-3 flex items-center gap-3 text-left" data-testid="hand-proof">
-      <QRCodeSVG text={qrPayload('hand', encodeSave(player))} className="w-28 h-28 shrink-0" />
-      <div>
-        <div className="font-bold">{tr('proofTitle')}</div>
-        <div className="text-sm text-ink/75">{tr('proofHint')}</div>
+    <div ref={rootRef} role="dialog" aria-modal="true" aria-label={tr('proofTitle')} tabIndex={-1} className="fixed inset-0 z-[75] bg-white text-ink overflow-y-auto outline-none" data-testid="hand-proof-screen">
+      <div className="min-h-full safe-top safe-bottom safe-x flex flex-col items-center justify-center gap-3 text-center py-4">
+        <div className="text-sm uppercase tracking-[0.18em] font-bold text-felt-700">{tr('proofTitle')}</div>
+        <div className="font-display font-black text-3xl leading-tight break-words max-w-full">
+          {player.avatar} {player.name}
+        </div>
+        <div className="w-[min(88vw,62vh,460px)] aspect-square" data-testid="hand-proof" data-code={code}>
+          <QRCodeSVG text={code} className="w-full h-full" />
+        </div>
+        <p className="max-w-xs text-base text-ink/80">{tr('proofHint')}</p>
+        <p className="max-w-xs text-sm font-bold text-ink/70">{tr('proofBright')}</p>
+        <button ref={closeRef} type="button" onClick={onClose} className="btn-press mt-2 min-h-[52px] px-8 rounded-full bg-felt-900 text-ivory-50 font-bold" data-testid="close-hand-proof">
+          {tr('close')}
+        </button>
       </div>
     </div>
   );
@@ -3495,7 +3513,7 @@ function HostCheckModal({ open, onClose, config }) {
   };
   const add = (raw) => {
     const save = readQr('hand', raw) || String(raw).trim();
-    const d = decodeSave(save);
+    const d = decodeAnyHand(save);
     if (!d) {
       setErr(tr('badHand'));
       return false;
@@ -3503,13 +3521,13 @@ function HostCheckModal({ open, onClose, config }) {
     setErr('');
     const key = dealerName(d.player.name);
     persist([...saves.filter((s) => {
-      const o = decodeSave(s);
+      const o = decodeAnyHand(s);
       return !o || dealerName(o.player.name) !== key;
     }), save]);
     return true;
   };
   const rows = useMemo(() => {
-    const list = saves.map((s) => decodeSave(s)).filter(Boolean).map((d) => d.player);
+    const list = saves.map((s) => decodeAnyHand(s)).filter(Boolean).map((d) => d.player);
     // Every trade receipt should appear on exactly two phones, each naming the other as partner.
     const receipts = {};
     for (const p of list) for (const x of p.trades || []) (receipts[x.receipt] = receipts[x.receipt] || []).push({ name: p.name, partner: x.partner });

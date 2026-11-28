@@ -601,7 +601,7 @@ export function unpackParts(value) {
 export function readQr(kind, text) {
   const t = String(text || '').trim();
   if (t.startsWith(QR_PREFIX[kind])) return t.slice(QR_PREFIX[kind].length);
-  if (kind === 'hand' && /^PR1-/i.test(t)) return t;
+  if (kind === 'hand' && (/^PR1-/i.test(t) || /^PH1\./.test(t))) return t;
   if (kind === 'offer' && /^\d{2}[-\s]?\d$/.test(t)) return t;
   if (kind === 'answer' && /^\d{2}[-\s]?\d{2}$/.test(t)) return t;
   if (kind === 'confirm' && /^\d{4}$/.test(t)) return t;
@@ -678,6 +678,166 @@ export function jokerSwap(player, slot, salt = DEFAULT_SALT) {
   const { card: fresh, deckPos } = drawNext(tmp, salt);
   if (!fresh) return null;
   return { ...player, slots: player.slots.map((c, i) => (i === slot ? fresh : c)), deckPos, discarded: [...(player.discarded || []), card], joker: { swapped: card, got: fresh } };
+}
+
+/* ---------- Compact hand code for the host's scanner ----------
+ * The showdown QR only needs what the host check verifies. It is packed as bytes and written in
+ * base45, which QR codes store in their dense alphanumeric mode: about a third of the old save code,
+ * so the QR has far fewer, bigger dots. Format: "PH1." + base45(bytes + 2 checksum bytes). */
+
+const B45 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+export function base45Encode(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 2) {
+    if (i + 1 < bytes.length) {
+      let x = bytes[i] * 256 + bytes[i + 1];
+      const c = x % 45;
+      x = (x - c) / 45;
+      const d = x % 45;
+      const e = (x - d) / 45;
+      out += B45[c] + B45[d] + B45[e];
+    } else {
+      const x = bytes[i];
+      out += B45[x % 45] + B45[Math.floor(x / 45)];
+    }
+  }
+  return out;
+}
+export function base45Decode(str) {
+  const v = [...String(str)].map((ch) => B45.indexOf(ch));
+  if (v.some((n) => n < 0)) return null;
+  const out = [];
+  for (let i = 0; i < v.length; i += 3) {
+    if (i + 2 < v.length) {
+      const x = v[i] + v[i + 1] * 45 + v[i + 2] * 2025;
+      if (x > 65535) return null;
+      out.push(x >> 8, x & 255);
+    } else if (i + 1 < v.length) {
+      const x = v[i] + v[i + 1] * 45;
+      if (x > 255) return null;
+      out.push(x);
+    } else return null;
+  }
+  return Uint8Array.from(out);
+}
+
+const NO_CARD = 255;
+function cardByte(c) {
+  const i = DECK_ORDER.indexOf(c);
+  return i < 0 ? NO_CARD : i;
+}
+export function encodeHandCode(player) {
+  const p = normalizePlayer(player);
+  const b = [];
+  const te = new TextEncoder();
+  const str = (s) => {
+    const u = te.encode(String(s || '')).slice(0, 255);
+    b.push(u.length, ...u);
+  };
+  const cards = (arr) => {
+    b.push(arr.length, ...arr.map(cardByte));
+  };
+  b.push(1, p.rules || 1, Math.min(255, p.joinNo || 1), Math.min(255, Number(p.deckPos) || 0));
+  str(p.name);
+  str(p.avatar);
+  b.push(...p.slots.map((c) => (c ? cardByte(c) : NO_CARD)));
+  cards(p.given || []);
+  cards(p.discarded || []);
+  cards(p.burned || []);
+  const trades = p.trades || [];
+  b.push(trades.length);
+  for (const t of trades) {
+    b.push(t.role === 'B' ? 1 : 0, cardByte(t.gave), cardByte(t.got));
+    str(t.partner);
+  }
+  const met = p.met || [];
+  b.push(met.length);
+  for (const m of met) {
+    str(m.n);
+    str(m.c);
+  }
+  const d = p.deal && Array.isArray(p.deal.cards) ? p.deal : null;
+  b.push(d ? d.station : NO_CARD);
+  cards(d ? d.cards : []);
+  const h = cyrb128('HAND|' + b.join(','))[0];
+  b.push((h >>> 8) & 255, h & 255);
+  return 'PH1.' + base45Encode(Uint8Array.from(b));
+}
+export function decodeHandCode(code) {
+  const m = String(code || '').trim().match(/^PH1\.([0-9A-Z $%*+\-./:]+)$/);
+  if (!m) return null;
+  const all = base45Decode(m[1]);
+  if (!all || all.length < 12) return null;
+  const b = [...all.slice(0, -2)];
+  const h = cyrb128('HAND|' + b.join(','))[0];
+  if (all[all.length - 2] !== ((h >>> 8) & 255) || all[all.length - 1] !== (h & 255)) return null;
+  try {
+    let i = 0;
+    const td = new TextDecoder();
+    const byte = () => {
+      if (i >= b.length) throw new Error('short');
+      return b[i++];
+    };
+    const str = () => {
+      const n = byte();
+      if (i + n > b.length) throw new Error('short');
+      const s = td.decode(Uint8Array.from(b.slice(i, i + n)));
+      i += n;
+      return s;
+    };
+    const card = () => {
+      const x = byte();
+      if (x === NO_CARD) return null;
+      if (!DECK_ORDER[x]) throw new Error('card');
+      return DECK_ORDER[x];
+    };
+    const cards = () => Array.from({ length: byte() }, card).filter(Boolean);
+    if (byte() !== 1) return null;
+    const rules = byte();
+    const joinNo = byte();
+    const deckPos = byte();
+    const name = str();
+    const avatar = str() || '🙂';
+    const slots = Array.from({ length: 5 }, card);
+    const given = cards();
+    const discarded = cards();
+    const burned = cards();
+    const trades = Array.from({ length: byte() }, () => {
+      const role = byte() === 1 ? 'B' : 'A';
+      const gave = card();
+      const got = card();
+      const partner = str();
+      return { role, partner, gave, got, receipt: role === 'A' ? tradeReceipt(gave, got) : tradeReceipt(got, gave) };
+    });
+    const met = Array.from({ length: byte() }, () => ({ n: str(), a: '🙂', c: str() }));
+    const station = byte();
+    const dealCards = cards();
+    if (!name) return null;
+    const player = normalizePlayer({
+      name,
+      avatar,
+      slots,
+      deckPos,
+      given,
+      discarded,
+      burned,
+      trades,
+      met,
+      rules,
+      joinNo,
+      trade: {},
+      deal: station !== NO_CARD && dealCards.length ? { station, cards: dealCards } : null,
+      showdownSeen: slots.every(Boolean),
+    });
+    return { player, config: null };
+  } catch {
+    return null;
+  }
+}
+/** The host check reads the compact showdown code or a full save code (PR1-…). */
+export function decodeAnyHand(code) {
+  const s = String(code || '').trim();
+  return /^PH1\./.test(s) ? decodeHandCode(s) : decodeSave(s);
 }
 
 /* ---------- Backup / restore save string ---------- */
