@@ -663,6 +663,9 @@ export function verifyHand(p0, salt = DEFAULT_SALT, tradeLimit = 2) {
 export function jokerSwap(player, slot, salt = DEFAULT_SALT) {
   const card = player.slots[slot];
   if (!card || (player.discarded || []).length) return null;
+  // A card in an open offer or answer can't be thrown away.
+  const t = player.trade || {};
+  if ((t.offer && t.offer.slot === slot) || (t.pending && t.pending.slot === slot)) return null;
   const tmp = { ...player, slots: player.slots.map((c, i) => (i === slot ? null : c)), discarded: [...(player.discarded || []), card] };
   const { card: fresh, deckPos } = drawNext(tmp, salt);
   if (!fresh) return null;
@@ -695,6 +698,7 @@ function compactTrade(t) {
   if (!t) return {};
   if (t.offer) return { offer: t.offer };
   if (t.pending) return { pending: { ...t.pending, before: undefined } };
+  if (t.confirm) return { confirm: t.confirm };
   return {};
 }
 export function encodeSave(player, cfg) {

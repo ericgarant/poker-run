@@ -2341,9 +2341,11 @@ function Showdown({ open, onClose, player, setPlayer, notify }) {
   };
   const later = (fn, ms) => timers.current.push(setTimeout(fn, ms));
 
+  const finished = useRef(false);
   const finish = useCallback(
     (instant) => {
-      if (!ev) return;
+      if (!ev || finished.current) return;
+      finished.current = true;
       setPhase('final');
       if (instant) {
         setShown(ev.score);
@@ -2367,6 +2369,8 @@ function Showdown({ open, onClose, player, setPlayer, notify }) {
 
   const replay = () => {
     clearTimers();
+    finished.current = false;
+    flipping.current = new Set();
     setFlipped(new Set());
     setShown(0);
     setPhase('cards');
@@ -2375,7 +2379,9 @@ function Showdown({ open, onClose, player, setPlayer, notify }) {
     if (!open) return undefined;
     setProof(false);
     if (complete && player.showdownSeen) {
-      setFlipped(new Set(order.map((x) => x.i)));
+      finished.current = false;
+      flipping.current = new Set(order.map((x) => x.i));
+      setFlipped(flipping.current);
       finish(true);
     } else replay();
     return clearTimers;
@@ -2406,10 +2412,12 @@ function Showdown({ open, onClose, player, setPlayer, notify }) {
     };
   }, [open]);
 
+  const flipping = useRef(new Set()); // the latest flips, even between renders (staggered "flip all" + taps)
   const flip = (i) => {
-    if (phase !== 'cards' || flipped.has(i)) return;
+    if (phase !== 'cards' || flipping.current.has(i)) return;
     play('flip');
-    const next = new Set(flipped).add(i);
+    flipping.current = new Set(flipping.current).add(i);
+    const next = flipping.current;
     setFlipped(next);
     if (complete && next.size === 5) {
       setPhase('drum');
@@ -3445,13 +3453,18 @@ function HostCheckModal({ open, onClose, config }) {
           const entries = receipts[x.receipt] || [];
           const others = entries.filter((e) => e.name !== p.name);
           if (entries.length > 2) return { status: 'bad', partner: x.partner };
-          if (!others.length) return { status: 'waiting', partner: x.partner };
+          if (!others.length) {
+            // The partner's hand was scanned but has no such trade: one side made it up.
+            const partnerScanned = list.some((q) => q.name !== p.name && dealerName(q.name) === dealerName(x.partner || ''));
+            return { status: partnerScanned ? 'orphan' : 'waiting', partner: x.partner };
+          }
           const o = others[0];
           const consistent = dealerName(o.partner || o.name) === dealerName(p.name) || !o.partner;
           const mine = !x.partner || dealerName(x.partner) === dealerName(o.name);
           return { status: consistent && mine ? 'ok' : 'bad', partner: o.name };
         });
-        return { p, ok: v.ok, problems: v.problems, h, complete: p.slots.every(Boolean), trades };
+        const tradeBad = trades.some((t) => t.status === 'bad' || t.status === 'orphan');
+        return { p, ok: v.ok && !tradeBad, problems: tradeBad ? [...v.problems, 'receipt'] : v.problems, h, complete: p.slots.every(Boolean), trades };
       })
       // Genuine hands first (a failed check never outranks anyone), then complete hands, then score.
       .sort((a, b) => Number(b.ok) - Number(a.ok) || Number(b.complete) - Number(a.complete) || (b.h.score ?? -1) - (a.h.score ?? -1));
@@ -3513,7 +3526,7 @@ function HostCheckModal({ open, onClose, config }) {
                 </div>
                 <ul className="mt-2 space-y-1 text-sm font-bold">
                   <li className={ok ? 'text-gold-300' : 'text-red-200'} data-testid="check-verdict">
-                    {ok ? <Check className="inline w-4 h-4 -mt-0.5" /> : <AlertTriangle className="inline w-4 h-4 -mt-0.5" />} {ok ? tr('checkOk') : tr('checkBad')}
+                    {ok ? <Check className="inline w-4 h-4 -mt-0.5" /> : <AlertTriangle className="inline w-4 h-4 -mt-0.5" />} {ok ? tr('checkOk') : problems.every((x) => x === 'receipt') ? tr('checkTradeVerdict') : tr('checkBad')}
                   </li>
                   {p.joinNo > 1 && <li className="text-red-200">⚠︎ {tr('checkJoins', { n: p.joinNo })}</li>}
                   {!ok && problems.includes('partners') && <li className="text-red-200">⚠︎ {tr('checkSamePartner')}</li>}
@@ -3521,8 +3534,14 @@ function HostCheckModal({ open, onClose, config }) {
                   {!ok && problems.includes('burn') && <li className="text-red-200" data-testid="check-burn">⚠︎ {tr('checkBurn')}</li>}
                   {(p.rules || 1) !== RULES_VERSION && <li className="text-red-200" data-testid="check-version">⚠︎ {tr('checkOldVersion')}</li>}
                   {trades.map((x, k) => (
-                    <li key={k} className={x.status === 'ok' ? 'text-gold-300' : x.status === 'bad' ? 'text-red-200' : 'text-ivory-100/90'}>
-                      {x.status === 'ok' ? tr('checkTradeOk', { name: x.partner }) : x.status === 'bad' ? `⚠︎ ${tr('checkTradeBad')}` : tr('checkTradeWaiting', { name: x.partner || tr('unknownPlayer') })}
+                    <li key={k} className={x.status === 'ok' ? 'text-gold-300' : x.status === 'bad' || x.status === 'orphan' ? 'text-red-200' : 'text-ivory-100/90'} data-testid={`check-trade-${x.status}`}>
+                      {x.status === 'ok'
+                        ? tr('checkTradeOk', { name: x.partner })
+                        : x.status === 'bad'
+                          ? `⚠︎ ${tr('checkTradeBad')}`
+                          : x.status === 'orphan'
+                            ? `⚠︎ ${tr('checkTradeOrphan', { name: x.partner })}`
+                            : tr('checkTradeWaiting', { name: x.partner || tr('unknownPlayer') })}
                     </li>
                   ))}
                   {(p.discarded || []).length > 0 && <li className="text-ivory-100/90">{tr('checkJoker')}</li>}
