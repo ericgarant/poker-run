@@ -46,6 +46,8 @@ import {
   confirmCode,
   isLegacyTradeCode,
   jokerSwap,
+  handToNumbers,
+  handFromNumbers,
 } from './App.jsx';
 
 const h = (s) => s.split(' ');
@@ -476,5 +478,24 @@ describe('review fixes', () => {
     expect(jokerSwap({ ...p, trade: { offer: { card: p.slots[1], slot: 1 } } }, 1)).toBe(null);
     expect(jokerSwap({ ...p, trade: { pending: { card: p.slots[2], slot: 2, offered: 'AS', partner: 'Max' } } }, 2)).toBe(null);
     expect(jokerSwap({ ...p, trade: { offer: { card: p.slots[1], slot: 1 } } }, 0)).not.toBe(null);
+  });
+});
+
+describe('strings table', () => {
+  it('has no key defined twice (the second one would silently win)', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync(new URL('./strings.js', import.meta.url), 'utf8');
+    const keys = [...src.matchAll(/^ {2}([A-Za-z0-9_]+):/gm)].map((m) => m[1]);
+    const dupes = keys.filter((k, i) => keys.indexOf(k) !== i);
+    expect(dupes).toEqual([]);
+  });
+});
+
+describe('card clashes in trades', () => {
+  it('packs the offerer\'s other cards as card numbers', () => {
+    expect(handToNumbers(['AS', null, 'KH'])).toMatch(/^\d{4}$/);
+    expect(handFromNumbers(handToNumbers(['AS', 'KH', '2C']))).toEqual(['AS', 'KH', '2C']);
+    expect(handFromNumbers('')).toEqual([]);
+    expect(handFromNumbers(undefined)).toEqual([]);
   });
 });

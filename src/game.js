@@ -428,6 +428,14 @@ export function parseTradeCode(kind, input, bind = '') {
   if (!card) return null;
   return tradeCheck(kind, card, bind) === s.slice(2) ? card : null;
 }
+/** The offerer's other cards travel in the offer QR as card numbers ("0715…"), so the partner's
+ * phone can grey out cards the offerer already holds. */
+export function handToNumbers(cards) {
+  return cards.filter(Boolean).map(cardNumber).join('');
+}
+export function handFromNumbers(str) {
+  return (String(str || '').match(/\d{2}/g) || []).map((n) => DECK_ORDER[Number(n) - 1]).filter(Boolean);
+}
 export function confirmCode(offered, answered) {
   return String(cyrb128(`CONFIRM|${offered}|${answered}`)[2] % 10000).padStart(4, '0');
 }
