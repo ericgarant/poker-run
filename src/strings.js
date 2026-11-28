@@ -2,6 +2,12 @@
 import { frTypo } from './game.js';
 
 const STRINGS = {
+  tradeClashOffer: "Vous avez déjà {card} (chacun a son propre paquet). Demandez à {name} d’offrir une autre carte, puis scannez sa nouvelle offre.",
+  tradeClashAnswer: "Vous avez déjà {card}. Demandez à {name} de toucher « Proposer une autre carte », puis scannez sa nouvelle réponse.",
+  tradeChangeOffer: "Offrir une autre carte",
+  tradeChangeAnswer: "Proposer une autre carte",
+  tradeTheyHaveIt: "En double",
+  tradeTheyHaveHelp: "Les cartes grisées : {name} les a déjà, choisissez-en une autre.",
   sdTapEach: "Touchez chaque carte pour la retourner",
   sdRevealAll: "Tout retourner",
   sdDrum: "Roulement de tambour…",
@@ -180,7 +186,6 @@ const STRINGS = {
   chooseCard: "Choisir : {card}",
   stationLocked: "Station {n} verrouillée",
   tradeTitle: "Échanger une carte",
-  tradeIntro: "Placez-vous à côté d’un autre joueur. L’un offre une carte, l’autre en redonne une. Vous n’avez droit qu’à **un seul** échange : choisissez bien !",
   step1: "**L’un de vous** (joueur A) appuie sur « Offrir une carte » et montre le code.",
   step2: "**L’autre** (joueur B) appuie sur « Accepter un échange », tape le code, choisit une carte à redonner et montre un code de retour.",
   step3: "**Le joueur A** tape le code de retour. C’est fait !",
@@ -190,7 +195,7 @@ const STRINGS = {
   offering: "Vous offrez : {card}",
   createOffer: "Créer le code d’offre",
   returnMismatch: "Ce code de retour ne correspond pas à votre offre. Vérifiez-le avec votre partenaire.",
-  alreadyHold: "Vous avez déjà cette carte ({card}). Demandez à votre partenaire d’appuyer sur « L’échange a échoué ? », d’annuler, puis d’en choisir une autre.",
+  alreadyHold: "Vous avez déjà cette carte ({card}).",
   tradeComplete: "Échange terminé ! Vous recevez : {card} 🎉",
   yourOffer: "Votre code d’offre",
   showCode: "Montrez ce code à votre partenaire d’échange !",
