@@ -115,16 +115,46 @@ export function shuffledDeck(name, salt = DEFAULT_SALT) {
   return deck;
 }
 
-/** Draw the next card from the player's own deck that they don't hold and never gave away. */
+/** Rules of this version of the game: 2 = each station deals two cards and the player keeps one.
+ * Saved hands carry it, so the host's phone can tell when someone plays an older copy. */
+export const RULES_VERSION = 2;
+
+/** Draw the next card from the player's own deck that they don't hold, never gave away and didn't burn. */
 export function drawNext(player, salt = DEFAULT_SALT) {
   const deck = shuffledDeck(player.name, salt);
   let pos = player.deckPos || 0;
-  const held = new Set([...(player.slots || []).filter(Boolean), ...(player.given || []), ...(player.discarded || [])]);
+  const pending = player.deal && Array.isArray(player.deal.cards) ? player.deal.cards : [];
+  const held = new Set([...(player.slots || []).filter(Boolean), ...(player.given || []), ...(player.discarded || []), ...(player.burned || []), ...pending]);
   while (pos < deck.length) {
     const c = deck[pos++];
     if (!held.has(c)) return { card: c, deckPos: pos };
   }
   return { card: null, deckPos: pos };
+}
+
+/**
+ * A station deals the next two cards of the player's own deck. At a house station both come face down;
+ * at a Secret Dealer the first is shown and the second stays hidden until the player chooses.
+ */
+export function dealTwo(player, salt = DEFAULT_SALT) {
+  const a = drawNext(player, salt);
+  if (!a.card) return { cards: [], deckPos: a.deckPos };
+  const b = drawNext({ ...player, deckPos: a.deckPos, burned: [...(player.burned || []), a.card] }, salt);
+  return { cards: b.card ? [a.card, b.card] : [a.card], deckPos: b.deckPos };
+}
+
+/** Keep one of the two dealt cards for station `deal.station`; the other is burned. */
+export function keepFromDeal(player, pick) {
+  const d = player.deal;
+  if (!d || !d.cards || !d.cards[pick]) return player;
+  const kept = d.cards[pick];
+  const other = d.cards.filter((_, i) => i !== pick);
+  return {
+    ...player,
+    slots: player.slots.map((c, i) => (i === d.station ? kept : c)),
+    burned: [...(player.burned || []), ...other],
+    deal: null,
+  };
 }
 
 export function parseCard(id) {
@@ -155,6 +185,12 @@ export function cardName(id) {
   const { r, s } = parseCard(id);
   const n = `${rankWord(r)} de ${SUIT_NAME[s]}`;
   return n.charAt(0).toUpperCase() + n.slice(1);
+}
+/** "la dame de cœur", "l’as de pique", "le 9 de trèfle". */
+export function cardWithArticle(id) {
+  const { r } = parseCard(id);
+  const n = cardName(id).toLowerCase();
+  return r === 14 ? `l’${n}` : r === 12 ? `la ${n}` : `le ${n}`;
 }
 /** Short label for a card in running text: "R♥", "10♠". */
 export function cardShort(id) {
@@ -519,7 +555,7 @@ export const HELLOS_FOR_JOKER = 3;
 /** Bring older saved hands (single `trade` object) up to the multi-trade shape. */
 export function normalizePlayer(p) {
   if (!p) return p;
-  const out = { given: [], deckPos: 0, discarded: [], met: [], joker: null, ...p };
+  const out = { given: [], deckPos: 0, discarded: [], met: [], joker: null, burned: [], deal: null, rules: 1, ...p };
   const legacy = out.trade || {};
   if (!Array.isArray(out.trades) || (!out.trades.length && legacy.used && legacy.got)) {
     const t = legacy;
@@ -543,7 +579,8 @@ export function verifyHand(p0, salt = DEFAULT_SALT, tradeLimit = 2) {
   if (pos < 0 || pos > 52) problems.push('deck');
   const early = new Set(deck.slice(0, pos));
   const slots = (p.slots || []).filter(Boolean);
-  const holdings = [...slots, ...(p.given || []), ...(p.discarded || [])];
+  const pending = p.deal && Array.isArray(p.deal.cards) ? p.deal.cards : [];
+  const holdings = [...slots, ...(p.given || []), ...(p.discarded || []), ...(p.burned || []), ...pending];
   const count = (arr) => arr.reduce((m, c) => m.set(c, (m.get(c) || 0) + 1), new Map());
   const held = count(holdings);
   const received = count(p.trades.map((t) => t.got));
@@ -559,6 +596,9 @@ export function verifyHand(p0, salt = DEFAULT_SALT, tradeLimit = 2) {
   if (met.some((m) => m.c !== helloCode(m.n, salt)) || new Set(metNames).size !== metNames.length || metNames.includes(dealerName(p.name)))
     problems.push('met');
   if ((p.discarded || []).length > 1 || ((p.discarded || []).length && met.length < HELLOS_FOR_JOKER)) problems.push('joker');
+  // Rules 2: every station burned exactly one card (so nobody can dig deeper into their deck).
+  if ((p.rules || 1) >= 2 && (p.burned || []).length !== slots.length) problems.push('burn');
+  if ((p.rules || 1) < 2 && (p.burned || []).length) problems.push('burn');
   return { ok: problems.length === 0, problems: [...new Set(problems)] };
 }
 
@@ -578,6 +618,9 @@ export function newPlayer(name, avatar) {
     trades: [],
     met: [],
     discarded: [],
+    burned: [],
+    deal: null,
+    rules: RULES_VERSION,
     showdownSeen: false,
   };
 }
@@ -599,6 +642,9 @@ export function encodeSave(player, cfg) {
     x: player.trades || [],
   };
   if ((player.discarded || []).length) o.d = player.discarded.join('');
+  o.r = player.rules || 1;
+  if ((player.burned || []).length) o.b = player.burned.join('');
+  if (player.deal && player.deal.cards) o.k = { s: player.deal.station, c: player.deal.cards.join('') };
   if ((player.met || []).length) o.m = player.met;
   if (player.joinNo > 1) o.j = player.joinNo;
   if (cfg && isCustomConfig(cfg)) o.c = encodeConfig(cfg);
@@ -631,6 +677,12 @@ export function decodeSave(str) {
       joinNo: Number(o.j) || 1,
       discarded: ((o.d || '').match(/.{2}/g) || []).filter((c) => valid.has(c)),
       met: Array.isArray(o.m) ? o.m.filter((m) => m && typeof m.n === 'string') : [],
+      rules: Number(o.r) || 1,
+      burned: ((o.b || '').match(/.{2}/g) || []).filter((c) => valid.has(c)),
+      deal:
+        o.k && typeof o.k === 'object' && Number.isInteger(o.k.s) && o.k.s >= 0 && o.k.s < 5
+          ? { station: o.k.s, cards: (String(o.k.c || '').match(/.{2}/g) || []).filter((c) => valid.has(c)) }
+          : null,
     };
     if (Array.isArray(o.x)) player.trades = o.x.filter((t) => t && valid.has(t.got) && valid.has(t.gave));
     return { player: normalizePlayer(player), config: o.c ? decodeConfig(o.c) : null };

@@ -30,3 +30,28 @@ export function dealerCode(j, name, salt = 'FAMILY-POKER-2026') {
   }
   return code;
 }
+
+/**
+ * After a station code is accepted, the deal sheet opens: two cards, keep one.
+ * House stations (1–3): reveal both, keep `pick`. Secret Dealers (4–5): pick 0 = the visible card.
+ * Does nothing when no deal opens (wrong code, duplicate…).
+ */
+export async function settleDeal(page, pick = 0) {
+  const sheet = page.getByTestId('deal-sheet');
+  try {
+    await sheet.waitFor({ timeout: 1500 });
+  } catch {
+    return null;
+  }
+  const station = Number(await sheet.getAttribute('data-station'));
+  if (station <= 3) {
+    for (const n of [1, 2]) {
+      const c = page.getByTestId(`deal-card-${n}`);
+      if (!(await c.getAttribute('data-card'))) await c.click();
+    }
+  }
+  await page.getByTestId(`deal-card-${pick + 1}`).click();
+  await page.getByTestId('deal-keep').click();
+  await sheet.waitFor({ state: 'detached', timeout: 6000 });
+  return station;
+}

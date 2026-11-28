@@ -411,3 +411,15 @@ select {
   .foil::after, .land, .pulse-gold { animation: none; }
   .fan-item, .zoom-card { transition: none; }
 }
+
+/* The underside of a peeled corner. */
+.peel-flap {
+  background: linear-gradient(315deg, #efe2c4 0%, #cdb88c 70%, #a8915f 100%);
+  clip-path: polygon(100% 100%, 100% 100%, 100% 100%);
+  box-shadow: -3px -3px 8px rgba(0, 0, 0, 0.25);
+}
+.peel-card {
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
