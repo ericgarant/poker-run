@@ -1,5 +1,6 @@
-// Mirrors dealerCode() in src/App.jsx so tests can play a Secret Dealer.
-// (If the app's formula changes, the e2e unlock tests fail, which is the point.)
+import { expect } from '@playwright/test';
+
+// Mirrors cyrb128() in src/game.js (used for hello codes below).
 function cyrb128(str) {
   let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
   for (let i = 0, k; i < str.length; i++) {
@@ -18,17 +19,6 @@ function cyrb128(str) {
   h3 ^= h1;
   h4 ^= h1;
   return [h1 >>> 0, h2 >>> 0, h3 >>> 0, h4 >>> 0];
-}
-const PINS = ['1955', '2026'];
-export function dealerCode(j, name, salt = 'FAMILY-POKER-2026') {
-  const n0 = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ').normalize('NFD').replace(/[̀-ͯ]/g, '');
-  let n = cyrb128(`DEALER|${j}|${n0}|${PINS[j]}|${salt}`)[3] % 10000;
-  let code = String(n).padStart(4, '0');
-  while (PINS.includes(code)) {
-    n = (n + 1) % 10000;
-    code = String(n).padStart(4, '0');
-  }
-  return code;
 }
 
 /**
@@ -104,4 +94,19 @@ export async function openTrade(A, aName, B, bName, slotA = 1, slotB = 1, { acce
 export function helloCodeOf(name, salt = 'FAMILY-POKER-2026') {
   const n0 = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ').normalize('NFD').replace(/[̀-ͯ]/g, '');
   return cyrb128(`HELLO|${n0}|${salt}`)[2].toString(36).toUpperCase().padStart(4, '0').slice(-4);
+}
+
+/** The code a player shows the host ("Montrer à l'hôte" on the showdown screen). */
+export async function handCodeOf(page) {
+  await page.getByTestId('showdown-btn').click();
+  const reveal = page.getByTestId('reveal-all');
+  if (await reveal.isVisible().catch(() => false)) {
+    await reveal.click();
+    await expect(page.getByTestId('showdown')).toHaveAttribute('data-phase', 'final', { timeout: 8000 });
+  }
+  await page.getByTestId('toggle-proof').click();
+  const code = await page.getByTestId('hand-proof').getAttribute('data-code');
+  await page.getByTestId('close-hand-proof').click();
+  await page.getByTestId('close-showdown').click();
+  return code;
 }

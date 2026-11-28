@@ -48,7 +48,7 @@ Settings are saved on the host's device. When they differ from the defaults, the
 
 ### Fair play
 
-- **Dealer PINs.** By default each Secret Dealer has one PIN (on their printed card) that they whisper to players, so no phone is needed. For a stricter game, switch the host panel to **Personal code for each player**. Dealers then open ☰ → **Mode croupier secret**, type or scan each player's name, and whisper a code that only works for that player.
+- **Dealer PINs.** Each Secret Dealer has one PIN (on their printed card), the same for every player. They whisper it once it's earned, so dealers need no phone.
 - **Deals can't be re-rolled.** The two dealt cards are the next two in the player's own deck and are saved before they're shown; each station burns exactly one card.
 - **Open trades.** Both phones see both cards before anything moves; the offerer can refuse, but can no longer back out after peeking. Typed codes are digits only and bound to the offer.
 - **Host check at the showdown.** **Check hands & rank players** scans each player's **For the host** QR. The host's phone recomputes each hand from the player's own shuffled deck and flags anything that doesn't add up: edited cards, too many trades, a repeat partner, a wrong number of burned cards, fake hello codes, several joins on one phone, unmatched trade receipts, and phones running an older version of the app. Then it ranks everyone by score.
@@ -72,16 +72,13 @@ The installed app works offline, so a dropped Wi-Fi connection won't lose the ga
 - On iPhone, don't use the Camera app for this: it always opens links in Safari, and Safari has separate storage from the installed app.
 - On Android, Chrome's installed app shares Chrome's storage, so either way works.
 
-**Moving a hand from the browser into the app (iPhone):**
-1. In Safari, go to ☰ → **Sauvegarder ma main** → **Copier le code**. The install sheet also offers this.
-2. Open the installed app and tap **Vous jouez déjà ? Retrouver ma main**.
-3. Paste the code.
+**Installing on iPhone:** install the app *before* starting to play. On iPhone the installed app keeps its own storage, so a hand started in Safari stays in Safari (there's no way to move a hand between browsers or phones). The install sheet says so to anyone who already has cards.
 
 ## Phone tips (shown in the app too)
 
 - **Playing in the browser? Keep one tab open in Safari or Chrome.** The iPhone Camera and Android camera/Lens open QR links in the main browser, so the scan lands in the same saved game.
 - Some in-app browsers (Facebook, Instagram, third-party scanner apps) keep separate storage. The app detects them and shows a warning; typing the code in the main tab always works.
-- **Switching browsers or phones?** Use ☰ → **Sauvegarder ma main** to copy a `PR1-…` save code, then **Retrouver ma main** on the other side.
+- **Stay on one phone and one browser.** A hand lives on the phone that started it; leaving the game (☰ → Quitter la partie) erases it for good.
 
 ## Develop
 

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dealerCode, settleDeal } from './helpers.js';
+import { settleDeal } from './helpers.js';
 
 async function join(page, name) {
   await page.goto('/');
@@ -40,10 +40,10 @@ test('install button shows the right instructions per platform', async ({ page, 
   await expect(sheet).toBeVisible();
   if (browserName === 'webkit') await expect(sheet.getByTestId('ios-steps')).toContainText('Sur l’écran d’accueil');
   else await expect(sheet.getByTestId('generic-steps')).toContainText('Installer l’application');
-  await expect(sheet).toContainText('Scanner une carte');
+  await expect(sheet).toContainText('bouton doré Scanner');
 });
 
-test('install sheet offers the save code when the player already has cartes', async ({ page }) => {
+test('install sheet: on iPhone, a player who already has cards is told to keep playing in the browser', async ({ page, browserName }) => {
   await join(page, 'Mover');
   await page.getByTestId('enter-code-btn').click();
   await page.getByTestId('code-input').fill('COUCH');
@@ -51,32 +51,11 @@ test('install sheet offers the save code when the player already has cartes', as
   await settleDeal(page);
   await page.getByTestId('menu-btn').click();
   await page.getByTestId('settings-install').click();
-  await expect(page.getByTestId('install-sheet').getByTestId('save-string')).toHaveValue(/^PR1-/);
-});
-
-test('a fresh install can restore a saved hand from the welcome screen', async ({ browser }, testInfo) => {
-  const c1 = await browser.newContext({ ...testInfo.project.use });
-  const p1 = await c1.newPage();
-  await join(p1, 'Safari Sam');
-  await p1.getByTestId('enter-code-btn').click();
-  await p1.getByTestId('code-input').fill('1955');
-  await p1.getByTestId('unlock-submit').click();
-  await settleDeal(p1);
-  await expect(p1.getByTestId('card-count')).toHaveText('1 / 5 cartes');
-  await p1.getByTestId('menu-btn').click();
-  const save = await p1.getByTestId('save-string').inputValue();
-
-  const c2 = await browser.newContext({ ...testInfo.project.use });
-  const p2 = await c2.newPage();
-  await p2.goto('/');
-  await p2.getByTestId('welcome-restore').click();
-  await p2.getByTestId('restore-input').fill(save);
-  await p2.getByTestId('check-restore').click();
-  await p2.getByTestId('confirm-restore').click();
-  await expect(p2.getByTestId('player-name')).toHaveText('Safari Sam');
-  await expect(p2.getByTestId('card-count')).toHaveText('1 / 5 cartes');
-  await c1.close();
-  await c2.close();
+  const sheet = page.getByTestId('install-sheet');
+  await expect(sheet).toBeVisible();
+  if (browserName === 'webkit') await expect(sheet.getByTestId('install-have-cards')).toContainText('continuez plutôt dans ce navigateur');
+  else await expect(sheet.getByTestId('install-have-cards')).toHaveCount(0);
+  await expect(sheet.getByTestId('save-string')).toHaveCount(0);
 });
 
 test('scanner opens the camera (or explains why not) and closes cleanly', async ({ page, browserName }) => {
