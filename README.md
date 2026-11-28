@@ -5,7 +5,7 @@ A phone-first web game for an indoor family poker run. Players find 5 stations a
 - **100% client-side.** There's no server, no accounts and no external APIs. Progress lives in each phone's `localStorage`.
 - **One file.** `npm run build` produces a single self-contained `dist/index.html`, with React, Tailwind, icons, fonts and the QR encoder/scanner all inlined. Next to it go the install files: `manifest.webmanifest`, `sw.js` and `icons/`.
 - **Installable.** Players can add the game to their home screen. It then opens full-screen and works offline.
-- **Bilingual: English and French.** The game starts in the phone's language, and players can switch any time with the **EN | FR** toggle on the welcome screen or in ☰ Settings. Every screen and hand name is translated (e.g. "Full aux Valets par les 4"), and printed clue cards show both languages.
+- **In French (Québec).** Every screen, hand name (e.g. "Full aux valets par les 4") and printed card is in French. Cards show French letters: R (roi), D (dame), V (valet), A (as).
 - **iOS + Android.** It's tested on WebKit (iPhone SE / 14) and Chromium (Pixel 7 / Galaxy S9+ at 320 px wide).
 
 **Live:** https://ericgarant.github.io/poker-run/ (deployed from `main` by GitHub Actions)
@@ -34,12 +34,11 @@ A phone-first web game for an indoor family poker run. Players find 5 stations a
 
 Default codes: `SNACKS`, `PHOTOS`, `COUCH`, Dealer 1 `1955`, Dealer 2 `2026`. This repo is public, so anyone can read these in the source. Change them in the Host Panel if your family reads GitHub.
 
-### Languages
+### Language
 
-- Each phone picks its own language, so an English phone and a French phone can trade with each other.
-- **Trade codes always use the English card letters**, so they match between phones: K = Roi, Q = Dame, J = Valet, T = 10, S = Pique, H = Cœur, D = Carreau, C = Trèfle. The French screens explain this next to the code.
-- Hand scores are the same in both languages.
-- The default station clues are translated automatically. A clue the host writes is shown exactly as typed, so write custom clues in both languages if your family needs them.
+- The game is French only (Québec wording: collations, divan, NIP).
+- **Trade codes still use the English card letters** for now: K = roi, Q = dame, J = valet, T = 10, S = pique, H = cœur, D = carreau, C = trèfle. The trade screen explains this next to the code.
+- A clue the host writes is shown exactly as typed.
 
 ### How custom settings reach players' phones
 
@@ -91,4 +90,6 @@ npm run e2e        # end-to-end on iPhone/Android device profiles (incl. install
 npm run build      # → dist/index.html (single file, host anywhere)
 ```
 
-All app code lives in `src/App.jsx`. The pure game logic is exported from it for the tests.
+- `src/game.js`: pure game logic (decks, hand evaluation, codes, saves, host check), unit-tested.
+- `src/strings.js`: every text the game shows, in French, read with `tr(key)`.
+- `src/App.jsx`: the screens. It re-exports the game logic for the tests.

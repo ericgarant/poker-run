@@ -39,13 +39,13 @@ test('dealer codes are personal (when the host turns them on): master PIN and ot
   await expect(p.getByTestId('dealer-badge')).toContainText('Pépère Gaston');
   await p.getByTestId('code-input').fill('1955');
   await p.getByTestId('unlock-submit').click();
-  await expect(p.getByTestId('unlock-msg')).toContainText('personal code');
+  await expect(p.getByTestId('unlock-msg')).toContainText('code personnel');
   await p.getByTestId('code-input').fill(dealerCode(0, 'Mamie')); // someone else's code
   await p.getByTestId('unlock-submit').click();
-  await expect(p.getByTestId('unlock-msg')).toContainText('PIN isn’t right');
+  await expect(p.getByTestId('unlock-msg')).toContainText('Ce NIP n’est pas bon');
   await p.getByTestId('code-input').fill(code);
   await p.getByTestId('unlock-submit').click();
-  await expect(p.getByTestId('card-count')).toHaveText('1 / 5 cards');
+  await expect(p.getByTestId('card-count')).toHaveText('1 / 5 cartes');
   await ctx.close();
   await ctx2.close();
 });
@@ -64,7 +64,7 @@ test('trade shows a hand preview, QR codes and matching receipts', async ({ brow
   await a.getByTestId('trade-btn').click();
   await a.getByTestId('offer-btn').click();
   await a.getByTestId('offer-pick-1').click();
-  await expect(a.getByTestId('trade-preview')).toContainText('Without this card');
+  await expect(a.getByTestId('trade-preview')).toContainText('Sans cette carte');
   await a.getByTestId('create-offer').click();
   await expect(a.locator('[data-testid="trade-modal"] svg[aria-label="QR code"]')).toHaveCount(1);
   const offer = await a.getByTestId('offer-code').textContent();
@@ -77,7 +77,7 @@ test('trade shows a hand preview, QR codes and matching receipts', async ({ brow
   await b.getByTestId('offer-input').fill(offer);
   await b.getByTestId('accept-next').click();
   await b.getByTestId('accept-pick-2').click();
-  await expect(b.getByTestId('trade-preview')).toContainText('If you make this swap');
+  await expect(b.getByTestId('trade-preview')).toContainText('Si vous faites cet échange');
   await expect(b.getByTestId('preview-verdict')).toBeVisible();
   await b.getByTestId('confirm-swap').click();
   const ret = await b.getByTestId('return-code').textContent();
@@ -167,14 +167,14 @@ test('host check verifies genuine hands, flags edited ones, matches trades and r
   }
   const rows = h.getByTestId('check-row');
   await expect(rows).toHaveCount(2);
-  await expect(rows.filter({ has: h.getByText('Alice', { exact: true }) })).toContainText('Cards check out');
-  await expect(rows.filter({ has: h.getByText('Alice', { exact: true }) })).toContainText('scan them to match');
-  await expect(rows.filter({ has: h.getByText('Cheater', { exact: true }) })).toContainText('Cards don’t add up');
+  await expect(rows.filter({ has: h.getByText('Alice', { exact: true }) })).toContainText('Cartes vérifiées');
+  await expect(rows.filter({ has: h.getByText('Alice', { exact: true }) })).toContainText('scannez cette personne pour jumeler');
+  await expect(rows.filter({ has: h.getByText('Cheater', { exact: true }) })).toContainText('Les cartes ne concordent pas');
   await h.getByTestId('check-input').fill(codeB);
   await h.getByTestId('check-add').click();
   await expect(rows).toHaveCount(3);
-  await expect(rows.filter({ has: h.getByText('Alice', { exact: true }) })).toContainText('Trade matched with Bobby');
-  await expect(rows.filter({ has: h.getByText('Bobby', { exact: true }) })).toContainText('Trade matched with Alice');
+  await expect(rows.filter({ has: h.getByText('Alice', { exact: true }) })).toContainText('Échange jumelé avec Bobby');
+  await expect(rows.filter({ has: h.getByText('Bobby', { exact: true }) })).toContainText('Échange jumelé avec Alice');
   // the edited royal flush must not be ranked first
   await expect(rows.first()).not.toContainText('Cheater');
   for (const x of [A, B, C]) await x.ctx.close();
@@ -184,8 +184,8 @@ test('host check verifies genuine hands, flags edited ones, matches trades and r
 test('rejoining under a new name is flagged to the host', async ({ page, browser }, testInfo) => {
   await join(page, 'Maxime');
   await page.getByTestId('menu-btn').click();
-  await page.getByText('Leave game on this phone').click();
-  await page.getByText('Yes, erase my hand here').click();
+  await page.getByText('Quitter la partie sur ce téléphone').click();
+  await page.getByText('Oui, effacer ma main ici').click();
   await page.getByTestId('name-input').fill('Maxime2');
   await page.getByTestId('join-btn').click();
   await unlock(page, 'SNACKS');
@@ -200,7 +200,7 @@ test('rejoining under a new name is flagged to the host', async ({ page, browser
   await h.getByTestId('check-hands').click();
   await h.getByTestId('check-input').fill(code);
   await h.getByTestId('check-add').click();
-  await expect(h.getByTestId('check-row')).toContainText('Joined 2 times');
+  await expect(h.getByTestId('check-row')).toContainText('Inscrit 2 fois');
   await H.close();
 });
 
@@ -227,7 +227,7 @@ test('dealers use one shared PIN by default (no phone needed)', async ({ page })
   await expect(page.getByTestId('dealer-badge')).toHaveCount(0);
   await page.getByTestId('code-input').fill('1955');
   await page.getByTestId('unlock-submit').click();
-  await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cards');
+  await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes');
 });
 
 test('settings saved while personal codes were the default switch back to the shared PIN', async ({ browser }, testInfo) => {
@@ -238,6 +238,6 @@ test('settings saved while personal codes were the default switch back to the sh
   await page.getByTestId('enter-code-btn').click();
   await page.getByTestId('code-input').fill('2026');
   await page.getByTestId('unlock-submit').click();
-  await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cards');
+  await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes');
   await ctx.close();
 });

@@ -35,1064 +35,54 @@ import {
   X,
 } from 'lucide-react';
 
-/* =====================================================================
- * 0. LANGUAGE (English / Français)
- * ===================================================================== */
+import {
+  DEFAULT_CONFIG,
+  HELLOS_FOR_JOKER,
+  MASTER_PIN,
+  SUITS,
+  cardName,
+  categoryName,
+  codeFromScan,
+  dealerCode,
+  dealerName,
+  decodeConfig,
+  decodeSave,
+  describeHand,
+  drawNext,
+  encodeConfig,
+  encodeSave,
+  evaluate5,
+  formatCode,
+  helloCode,
+  isCustomConfig,
+  isDefaultPrompt,
+  keyCards,
+  matchStation,
+  newPlayer,
+  normalizeCodeInput,
+  normalizePlayer,
+  normalizeWord,
+  offerCode,
+  packParts,
+  parseCard,
+  parseOfferCode,
+  parseReturnCode,
+  plainText,
+  qrPayload,
+  rankLabel,
+  readQr,
+  returnCode,
+  stationName,
+  stationPrompt,
+  tradeReceipt,
+  unpackParts,
+  verifyHand,
+} from './game.js';
+import { tr, _STRINGS } from './strings.js';
 
-export const LANGS = ['en', 'fr'];
-let LANG = 'en';
-/** The app sets this from its language state on every render. Pure helpers default to it. */
-export function setLang(l) {
-  LANG = l === 'fr' ? 'fr' : 'en';
-}
-
-const STRINGS = {
-  close: ['Close', 'Fermer'],
-  back: ['Back', 'Retour'],
-  copied: ['Copied ✓', 'Copié ✓'],
-  language: ['Language', 'Langue'],
-  // welcome
-  familyParty: ['Family Party', 'Fête de famille'],
-  tagline: ['Find 5 secret stations around the house, collect 5 cards, and build the best poker hand!', 'Trouvez 5 stations secrètes dans la maison, récoltez 5 cartes et formez la meilleure main de poker !'],
-  foundCode: ['Found code {code} 👍', 'Code trouvé : {code} 👍'],
-  foundCodeBody: ["If you already joined in another browser, go back there and type **{code}** (or use **Scan a Clue Card** in the home-screen app). New here? Join below and we’ll unlock it for you.", "Si vous jouez déjà dans un autre navigateur, retournez-y et tapez **{code}** (ou utilisez **Scanner une carte-indice** dans l’appli de l’écran d’accueil). Nouveau ? Inscrivez-vous ci-dessous et on la débloquera pour vous."],
-  yourName: ["Your name (different from everyone else’s)", "Votre nom (différent de celui des autres)"],
-  namePh: ['e.g. Grandma Rose', 'ex. : Grand-maman Rose'],
-  pickAvatar: ['Pick your avatar', 'Choisissez votre avatar'],
-  avatarAria: ['Avatar {a}', 'Avatar {a}'],
-  join: ['Join Party', 'Rejoindre la partie'],
-  restoreLink: ["Already playing? Restore my hand", "Vous jouez déjà ? Retrouver ma main"],
-  installTitle: ["Install the app", "Installer l’appli"],
-  installSub: ["Opens full screen, like a regular app", "S’ouvre en plein écran, comme une vraie appli"],
-  restoreTitle: ["Restore my hand", "Retrouver ma main"],
-  restoreHelp: ["In your other browser, open ☰ → Save My Hand, copy the code, then paste it here.", "Dans l’autre navigateur, ouvrez ☰ → Sauvegarder ma main, copiez le code, puis collez-le ici."],
-  // platform warning
-  inAppWarn: ["You’re in an in-app browser. Open this page in Safari or Chrome (or type your codes there) so your cards are saved.", "Vous êtes dans le navigateur intégré d’une appli. Ouvrez cette page dans Safari ou Chrome (ou tapez vos codes là-bas) pour que vos cartes soient sauvegardées."],
-  noStorage: ['This browser can’t save. Tap Backup often, or open the game in Safari/Chrome.', 'Ce navigateur ne peut pas sauvegarder. Sauvegardez souvent, ou ouvrez le jeu dans Safari/Chrome.'],
-  linkCopied: ['Link copied!', 'Lien copié !'],
-  copyGameLink: ['Copy game link', 'Copier le lien du jeu'],
-  // header
-  cardsCount: ['{n} / 5 cards', '{n} / 5 cartes'],
-  rankingsBtn: ["Hand Rankings", "Valeur des mains"],
-  menuAria: ['Settings menu', 'Menu des réglages'],
-  bestHand: ['Best hand', 'Meilleure main'],
-  // rankings
-  rankingsTitle: ["Hand Rankings", "Valeur des mains"],
-  rankingsIntro: ["From best (top) to weakest (bottom). Higher beats lower.", "De la meilleure (en haut) à la plus faible (en bas)."],
-  tip9: ["A, K, Q, J, 10, all the same suit. The best hand!", "As, roi, dame, valet, 10, tous de la même couleur. La meilleure main !"],
-  tip8: ['Five in a row, all the same suit.', 'Cinq cartes qui se suivent, de la même couleur.'],
-  tip7: ['All four cards of one rank.', 'Les quatre cartes d’une même valeur.'],
-  tip6: ['Three of a kind plus a pair.', 'Un brelan plus une paire.'],
-  tip5: ['Any five cards of the same suit.', 'Cinq cartes quelconques de la même couleur.'],
-  tip4: ['Five in a row, mixed suits.', 'Cinq cartes qui se suivent, couleurs mélangées.'],
-  tip3: ['Three cards of the same rank.', 'Trois cartes de même valeur.'],
-  tip2: ['Two different pairs.', 'Deux paires différentes.'],
-  tip1: ['Two cards of the same rank.', 'Deux cartes de même valeur.'],
-  tip0: ['Nothing matches. Your highest card counts.', 'Rien ne va ensemble. Votre plus haute carte compte.'],
-  // unlock
-  unlockTitle: ["Unlock a Card", "Débloquer une carte"],
-  dealerPin: ["Dealer {n} PIN", "NIP du croupier {n}"],
-  enterCode: ["Type a Secret Word or PIN", "Taper un mot secret ou un NIP"],
-  pinAria: ["Dealer PIN", "NIP du croupier"],
-  codePh: ["Secret word or PIN", "Mot secret ou NIP"],
-  codeAria: ['Station code', 'Code de station'],
-  already: ["Already collected! ✓ You already have the Station {n} card.", "Déjà récoltée ! ✓ Vous avez déjà la carte de la station {n}."],
-  notQuite: ["Hmm, not quite. Check the spelling and try again!", "Hum, ce n’est pas ça. Vérifiez l’orthographe et réessayez !"],
-  unlockBtn: ['Unlock Card', 'Débloquer la carte'],
-  fiveStations: ['The 5 stations', 'Les 5 stations'],
-  collected: ['Collected ✓', 'Récoltée ✓'],
-  findClue: ["Not found yet", "Pas encore trouvée"],
-  typeWordInstead: ['Type a secret word instead', 'Taper plutôt un mot secret'],
-  chooseCard: ['Choose {card}', 'Choisir : {card}'],
-  stationLocked: ['Station {n} locked', 'Station {n} verrouillée'],
-  // trade
-  tradeTitle: ["Trade a Card", "Échanger une carte"],
-  tradeIntro: ["Stand next to another player. One of you offers a card, the other swaps one back. You only get **one** trade, so choose well!", "Placez-vous à côté d’un autre joueur. L’un offre une carte, l’autre en redonne une. Vous n’avez droit qu’à **un seul** échange : choisissez bien !"],
-  step1: ["**One of you** (Player A) taps “Offer a Card” and shows the code.", "**L’un de vous** (joueur A) appuie sur « Offrir une carte » et montre le code."],
-  step2: ["**The other** (Player B) taps “Accept a Trade”, types the code, picks a card to give back and shows a return code.", "**L’autre** (joueur B) appuie sur « Accepter un échange », tape le code, choisit une carte à redonner et montre un code de retour."],
-  step3: ["**Player A** types the return code. Done!", "**Le joueur A** tape le code de retour. C’est fait !"],
-  offerBtn: ['Offer a Card', 'Offrir une carte'],
-  acceptBtn: ['Accept a Trade', 'Accepter un échange'],
-  pickGive: ['Pick **one** card to give away:', 'Choisissez **une** carte à donner :'],
-  offering: ['Offering the {card}', 'Vous offrez : {card}'],
-  createOffer: ['Create Offer Code', 'Créer le code d’offre'],
-  returnMismatch: ['That Return Code doesn’t match your offer. Double-check it with your partner.', 'Ce code de retour ne correspond pas à votre offre. Vérifiez-le avec votre partenaire.'],
-  alreadyHold: ["You already have the {card}. Ask your partner to tap “Did the swap fail?”, undo it, and pick a different card.", "Vous avez déjà cette carte ({card}). Demandez à votre partenaire d’appuyer sur « L’échange a échoué ? », d’annuler, puis d’en choisir une autre."],
-  tradeComplete: ['Trade complete! You got the {card} 🎉', 'Échange terminé ! Vous recevez : {card} 🎉'],
-  yourOffer: ['Your Offer Code', 'Votre code d’offre'],
-  showCode: ['Show this code to your trading partner!', 'Montrez ce code à votre partenaire d’échange !'],
-  step3Label: ['Step 3: Enter their Return Code', 'Étape 3 : entrez son code de retour'],
-  returnAria: ['Return code', 'Code de retour'],
-  completeSwap: ['Complete Swap', 'Terminer l’échange'],
-  cancelOffer: ['Cancel this offer', 'Annuler cette offre'],
-  typeOffer: ['Type your partner’s Offer Code', 'Tapez le code d’offre de votre partenaire'],
-  offerAria: ['Offer code', 'Code d’offre'],
-  theyOffer: ['They’re offering:', 'On vous offre :'],
-  badCode: ['That code doesn’t look right. Check it with your partner.', 'Ce code semble incorrect. Vérifiez-le avec votre partenaire.'],
-  dupOffer: ['You already hold that card, so this trade can’t happen. Ask them to offer a different one.', 'Vous avez déjà cette carte : l’échange est impossible. Demandez-lui d’en offrir une autre.'],
-  nextPick: ['Next: Pick a card to give back', 'Suivant : choisir une carte à redonner'],
-  willReceive: ['You’ll receive the **{card}**. Now pick **one** of your cards to give back:', 'Vous recevrez : **{card}**. Choisissez maintenant **une** de vos cartes à redonner :'],
-  confirmSwap: ['Confirm Swap', 'Confirmer l’échange'],
-  swapDone: ['Swap done on your phone ✓', 'Échange fait sur votre téléphone ✓'],
-  yourReturn: ['Your Return Code', 'Votre code de retour'],
-  showReturn: ['Show this Return Code to your partner so they can finish!', 'Montrez ce code de retour à votre partenaire pour qu’il termine !'],
-  gave: ['Gave', 'Donnée'],
-  got: ['Got', 'Reçue'],
-  done: ['Done', 'Terminé'],
-  partnerErr: ["Did the swap fail on their phone? Tap here", "L’échange a échoué sur son téléphone ? Appuyez ici"],
-  undone: ['Swap undone. You can try the trade again.', 'Échange annulé. Vous pouvez réessayer.'],
-  undoBtn: ["Undo my swap", "Annuler mon échange"],
-  tradeUsed: ["All Trades Used ✓", "Échanges utilisés ✓"],
-  tradedFor: ['You traded the {gave} for the {got}.', 'Vous avez échangé {gave} contre {got}.'],
-  tradeCodePh: ['e.g. KS-7', 'ex. : KS-7'],
-  tradeCodeNote: ["Codes: T = 10, J = Jack, Q = Queen, K = King, A = Ace · S ♠︎ H ♥︎ D ♦︎ C ♣︎", "Codes : T = 10, J = valet, Q = dame, K = roi, A = as · S ♠︎ H ♥︎ D ♦︎ C ♣︎"],
-  // showdown
-  showdownLbl: ['Showdown', 'Abattage'],
-  closeShowdown: ['Close showdown', 'Fermer l’abattage'],
-  handScore: ['Hand Score', 'Score de la main'],
-  scoreNote: ["Out of 9999. Show your screen to the others: the highest score wins. Same score = tie.", "Sur 9999. Montrez votre écran aux autres : le plus haut score gagne. Même score = égalité."],
-  incomplete: ['Incomplete: {n}/5 cards. Collect them all for an official score!', 'Incomplète : {n}/5 cartes. Récoltez-les toutes pour un score officiel !'],
-  celebrate: ['Celebrate!', 'On fête ça !'],
-  backToCards: ['Back to my cards', 'Retour à mes cartes'],
-  // save / restore
-  saveAria: ["Hand code", "Code de ma main"],
-  shareTitle: ['My Poker Run hand', 'Ma main Poker Run'],
-  shareSave: ["Share My Hand Code", "Partager le code"],
-  copySave: ["Copy My Hand Code", "Copier le code"],
-  copyFail: ['If copying doesn’t work, tap the box above, Select All, and Copy.', 'Si la copie ne fonctionne pas, touchez la case ci-dessus, Tout sélectionner, puis Copier.'],
-  pasteHelp: ["Paste your hand code here.", "Collez le code de votre main ici."],
-  pasteAria: ["Paste your hand code", "Coller le code de votre main"],
-  badSave: ["That hand code isn’t valid. Make sure you copied all of it.", "Ce code n’est pas valide. Assurez-vous de l’avoir copié en entier."],
-  checkSave: ["Check the Code", "Vérifier le code"],
-  restoreQ: ['Restore {avatar} {name} with {n} card(s)?', 'Restaurer {avatar} {name} avec {n} carte(s) ?'],
-  restoreReplaces: ['This replaces any hand on this phone.', 'Cela remplace la main sur ce téléphone.'],
-  yesRestore: ['Yes, Restore', 'Oui, restaurer'],
-  // settings
-  settingsTitle: ['Settings', 'Réglages'],
-  installApp: ["Install the App", "Installer l’appli"],
-  installAppSub: ['Add Poker Run to your home screen', 'Ajouter Poker Run à l’écran d’accueil'],
-  backupTab: ["Save My Hand", "Sauvegarder ma main"],
-  restoreTab: ["Restore My Hand", "Retrouver ma main"],
-  backupHelp: ["Moving to another phone, browser or the installed app? Copy this code, text it to yourself, then paste it into “Restore My Hand”.", "Vous changez de téléphone, de navigateur ou passez à l’appli installée ? Copiez ce code, envoyez-le-vous par texto, puis collez-le dans « Retrouver ma main »."],
-  leave: ['Leave game on this phone', 'Quitter la partie sur ce téléphone'],
-  leaveConfirm: ['Yes, erase my hand here', 'Oui, effacer ma main ici'],
-  // install sheet
-  installSheetTitle: ['Install Poker Run', 'Installer Poker Run'],
-  iosSafariOnly: ["On iPhone, apps can only be installed from Safari.", "Sur iPhone, on ne peut installer une appli que depuis Safari."],
-  iosSafariOnlyBody: ['Copy the game link, open Safari, paste it, then come back to this screen.', 'Copiez le lien du jeu, ouvrez Safari, collez-le, puis revenez à cet écran.'],
-  ios1: ["Tap the **Share** button [[share]] in Safari’s toolbar (bottom of the screen, or top on iPad).", "Appuyez sur le bouton **Partager** [[share]] dans la barre de Safari (en bas de l’écran, ou en haut sur iPad)."],
-  ios2: ["Scroll down and tap **Add to Home Screen** [[plus]].", "Faites défiler et appuyez sur **Sur l’écran d’accueil** [[plus]]."],
-  ios3: ["Tap **Add**, then open **Poker Run** from your home screen.", "Appuyez sur **Ajouter**, puis ouvrez **Poker Run** depuis l’écran d’accueil."],
-  gen1: ['Open your browser menu **⋮** (top-right in Chrome, bottom in Samsung Internet).', 'Ouvrez le menu du navigateur **⋮** (en haut à droite dans Chrome, en bas dans Samsung Internet).'],
-  gen2: ["Tap **Install app** or **Add to Home screen**.", "Appuyez sur **Installer l’application** ou **Ajouter à l’écran d’accueil**."],
-  gen3: ['Open **Poker Run** from your home screen.', 'Ouvrez **Poker Run** depuis l’écran d’accueil.'],
-  scanTip: ["In the installed app, use **Scan a Clue Card** to scan clue cards.", "Dans l’appli installée, utilisez **Scanner une carte-indice** pour lire les cartes-indices."],
-  scanTipIOS: [" The iPhone Camera app opens links in Safari, not in the app.", " L’appli Appareil photo de l’iPhone ouvre les liens dans Safari, pas dans l’appli."],
-  haveCards: ['Already have cards here?', 'Vous avez déjà des cartes ici ?'],
-  haveCardsIOS: ["The installed app starts empty on iPhone. Copy your hand code first, then in the app tap “Restore my hand”.", "Sur iPhone, l’appli installée démarre vide. Copiez d’abord le code de votre main, puis dans l’appli appuyez sur « Retrouver ma main »."],
-  haveCardsOther: ["Your cards should carry over. Just in case, copy your hand code before installing.", "Vos cartes devraient suivre. Par précaution, copiez le code de votre main avant d’installer."],
-  // scanner
-  scanTitle: ['Scan a Clue Card', 'Scanner une carte\u2011indice'],
-  closeScanner: ['Close scanner', 'Fermer le lecteur'],
-  notStation: ["That QR code isn’t one of ours. Try typing the secret word.", "Ce code QR n’est pas un des nôtres. Essayez de taper le mot secret."],
-  camBlocked: ["Camera access is blocked. Allow the camera in your phone’s Settings, or type the secret word instead.", "L’accès à la caméra est bloqué. Autorisez la caméra dans les Réglages du téléphone, ou tapez plutôt le mot secret."],
-  noCam: ["No camera available here. Type the secret word instead.", "Aucune caméra disponible. Tapez plutôt le mot secret."],
-  pointCam: ['Point your camera at a station’s QR code', 'Pointez la caméra vers le code QR d’une station'],
-  typeInstead: ["Type the code instead", "Taper le code plutôt"],
-  // host
-  hostTitle: ['Host Panel', 'Panneau de l’hôte'],
-  hostPin: ["Host PIN", "NIP de l’hôte"],
-  wrongPin: ["Wrong PIN. This is for the host.", "NIP incorrect. Réservé à l’hôte."],
-  enter: ['Enter', 'Entrer'],
-  houseStations: ['House clue stations', 'Stations-indices de la maison'],
-  stationN: ['Station {n}: {name}', 'Station {n} : {name}'],
-  wordAria: ['Station {n} secret word', 'Mot secret de la station {n}'],
-  clueAria: ['Station {n} clue', 'Indice de la station {n}'],
-  dealerPins: ["Dealer PINs", "NIP des croupiers"],
-  stationDealer: ['Station {s}: Dealer {n}', 'Station {s} : Croupier {n}'],
-  dealerPromptAria: ['Dealer {n} prompt', 'Consigne du croupier {n}'],
-  advanced: ['Advanced', 'Avancé'],
-  saltLbl: ["Shuffle code (change it to deal different cards each party)", "Code de brassage (changez-le pour distribuer d’autres cartes à chaque fête)"],
-  baseUrlLbl: ["Game link printed in the QR codes", "Lien du jeu imprimé dans les codes QR"],
-  needHttps: ["QR codes need a web address starting with https://. Ask whoever set up the game.", "Les codes QR ont besoin d’une adresse web qui commence par https://. Demandez à la personne qui a installé le jeu."],
-  errWords: ['Secret words must be 2–16 letters/numbers.', 'Les mots secrets doivent avoir de 2 à 16 lettres ou chiffres.'],
-  errWordsDup: ['Secret words must all be different.', 'Les mots secrets doivent tous être différents.'],
-  errPins: ["Dealer PINs must be exactly 4 digits.", "Les NIP des croupiers doivent avoir exactement 4 chiffres."],
-  errPinsDup: ["Dealer PINs must be different.", "Les NIP des croupiers doivent être différents."],
-  errSalt: ["Shuffle code can’t be empty.", "Le code de brassage ne peut pas être vide."],
-  saveSettings: ['Save Settings', 'Enregistrer les réglages'],
-  joinLink: ['Player join link', 'Lien pour rejoindre la partie'],
-  joinLinkNote: ['Custom words/PINs travel inside this link and the clue-card QR codes, so players’ phones pick them up automatically. Save first.', 'Les mots et codes personnalisés voyagent dans ce lien et dans les codes QR des cartes-indices : les téléphones des joueurs les reçoivent automatiquement. Enregistrez d’abord.'],
-  copyLink: ['Copy link', 'Copier le lien'],
-  printClues: ["Save & Print Clue Cards", "Enregistrer et imprimer les cartes-indices"],
-  reset: ['Reset local game data', 'Réinitialiser les données locales'],
-  resetConfirm: ['Yes, erase everything on this device', 'Oui, tout effacer sur cet appareil'],
-  // print (cards are printed in both languages)
-  clueCards: ['Clue Cards', 'Cartes-indices'],
-  print: ['Print', 'Imprimer'],
-  printHelp: ['Print, cut along the dashed lines, and hide the 3 clue cards around the house. Hand the dealer cards to your two Secret Dealers privately. Every card is printed in English and French.', 'Imprimez, découpez le long des pointillés et cachez les 3 cartes-indices dans la maison. Remettez en privé les cartes des croupiers à vos deux Croupiers secrets. Chaque carte est imprimée en anglais et en français.'],
-  secretWord: ['Secret word', 'Mot secret'],
-  scanOrType: ["Scan with your phone camera, or type the word in the game.", "Scannez avec l’appareil photo, ou tapez le mot dans le jeu."],
-  installedScan: ["Using the installed app? Tap **Scan a Clue Card**.", "Vous utilisez l’appli installée ? Appuyez sur **Scanner une carte-indice**."],
-  topSecret: ['Top secret · Station {n}', 'Ultra secret · Station {n}'],
-  giveDealer: ['Give to Dealer {n}', 'À remettre au croupier {n}'],
-  dealerReminder: ['Players will come find you. Their reminder says: “{prompt}”', 'Les joueurs viendront vous trouver. Leur consigne dit : « {prompt} »'],
-  yourPin: ["Your PIN", "Votre NIP"],
-  whisper: ['Whisper it once they’ve earned it. Don’t show this card!', 'Chuchotez-le une fois mérité. Ne montrez pas cette carte !'],
-  startHere: ['Start here', 'Commencez ici'],
-  joinRun: ['Join the Poker Run!', 'Rejoignez le Poker Run !'],
-  keepOpen: ['Keep the game open in Safari or Chrome all evening.', 'Gardez le jeu ouvert dans Safari ou Chrome toute la soirée.'],
-  // main screen + toasts
-  unlockedToast: ['Card unlocked: {card} (Station {n})', 'Carte débloquée : {card} (station {n})'],
-  dupToast: ["You already have the Station {n} card ✓", "Vous avez déjà la carte de la station {n} ✓"],
-  badQR: ["That QR code isn’t one of ours. Try typing the secret word.", "Ce code QR n’est pas un des nôtres. Essayez de taper le mot secret."],
-  welcomeBack: ["Welcome back, {name}!", "Content de vous revoir, {name} !"],
-  installedToast: ["Installed! Open Poker Run from your home screen.", "Installé ! Ouvrez Poker Run depuis l’écran d’accueil."],
-  settingsLoaded: ['Game settings loaded ✓', 'Réglages du jeu chargés ✓'],
-  hostSaved: ['Host settings saved ✓', 'Réglages de l’hôte enregistrés ✓'],
-  erased: ['Local game data erased', 'Données locales effacées'],
-  finishTrade: ['Finish Your Trade', 'Terminer votre échange'],
-  tradeBtn: ["Trade a Card", "Échanger une carte"],
-  oneLeft: ["1 trade left", "1 échange restant"],
-  tipBrowser: ["Tip: keep this page open in Safari or Chrome all party long.", "Astuce : gardez cette page ouverte dans Safari ou Chrome pendant toute la fête."],
-  tipInstalled: ["Tip: use “Scan a Clue Card” or type the code here. The phone’s Camera app opens the browser, not this app.", "Astuce : utilisez « Scanner une carte-indice » ou tapez le code ici. L’appli Appareil photo ouvre le navigateur, pas cette appli."],
-  hideTip: ['Hide tip', 'Masquer l’astuce'],
-  yourCards: ['Your cards', 'Vos cartes'],
-  need2: ["Collect 2 cards to unlock trading", "Récoltez 2 cartes pour débloquer l’échange"],
-  finalShowdown: ["Showdown: Compare Hands", "Comparer les mains"],
-  unlockSub: ["From a clue card or a Secret Dealer", "D’une carte-indice ou d’un croupier secret"],
-  notQuitePin: ["That PIN isn’t right. Ask the Secret Dealer again.", "Ce NIP n’est pas bon. Redemandez-le au croupier secret."],
-  unlockHelp: ["Find a printed clue card and type its secret word (or scan its QR). For a Secret Dealer, tap their row below.", "Trouvez une carte-indice imprimée et tapez son mot secret (ou scannez son code QR). Pour un croupier secret, appuyez sur sa ligne ci-dessous."],
-  tapForPin: ["Tap here, then type their PIN", "Appuyez ici, puis tapez son NIP"],
-  cancelOfferWarn: ["Cancel only if your partner hasn’t swapped yet. Tap again to cancel.", "Annulez seulement si votre partenaire n’a pas encore échangé. Appuyez de nouveau pour annuler."],
-  bothOffered: ["Your partner also made an offer? One of you taps “Cancel this offer”, then “Accept a Trade”.", "Votre partenaire a aussi fait une offre ? L’un de vous appuie sur « Annuler cette offre », puis sur « Accepter un échange »."],
-  undoWarn: ["Only if your partner’s phone showed an error.", "Seulement si le téléphone de votre partenaire affiche une erreur."],
-  showMyReturn: ["Show My Return Code", "Montrer mon code de retour"],
-  leaveWarn: ["Save your hand code first. This can’t be undone.", "Sauvegardez d’abord le code de votre main : impossible d’annuler."],
-  wordLbl: ["Secret word", "Mot secret"],
-  clueLbl: ["Clue printed on the card", "Indice imprimé sur la carte"],
-  pinLbl: ["PIN (4 digits)", "NIP (4 chiffres)"],
-  promptLbl: ["Reminder shown to players", "Consigne montrée aux joueurs"],
-  appTitle: ["Family Poker Run", "Poker Run en famille"],
-  dismiss: ["Dismiss", "Fermer"],
-  scanOfferBtn: ["Scan their code", "Scanner son code"],
-  scanReturnBtn: ["Scan their return code", "Scanner son code de retour"],
-  scanMe: ["Or let them scan this", "Ou faites-le scanner"],
-  scanOfferTitle: ["Scan the offer code", "Scanner le code d’offre"],
-  scanReturnTitle: ["Scan the return code", "Scanner le code de retour"],
-  scanCodePrompt: ["Point at the QR code on your partner’s phone", "Pointez vers le code QR sur le téléphone de votre partenaire"],
-  notTradeCode: ["That isn’t a trade code. Try again or type it.", "Ce n’est pas un code d’échange. Réessayez ou tapez-le."],
-  orType: ["…or type it:", "…ou tapez-le :"],
-  previewTitle: ["If you make this swap", "Si vous faites cet échange"],
-  previewGive: ["Without this card", "Sans cette carte"],
-  yourHandNow: ["Your hand now", "Votre main maintenant"],
-  better: ["Better hand", "Meilleure main"],
-  worse: ["Weaker hand", "Main plus faible"],
-  same: ["About the same", "À peu près pareil"],
-  scoreChange: ["Score {a} → {b}", "Score {a} → {b}"],
-  receipt: ["Trade receipt", "Reçu d’échange"],
-  receiptHint: ["Both phones should show the same receipt.", "Les deux téléphones doivent afficher le même reçu."],
-  tradeCompleteHand: ["Trade complete! You got the {card}. Your hand: {hand}", "Échange terminé ! Vous recevez : {card}. Votre main : {hand}"],
-  masterPin: ["That’s the dealer’s own PIN. Ask the Secret Dealer for your personal code.", "C’est le NIP du croupier lui-même. Demandez au croupier secret votre code personnel."],
-  showDealer: ["Show the dealer your name:", "Montrez votre nom au croupier :"],
-  personalCodeHint: ["They’ll give you a code that only works for you.", "Il vous donnera un code qui ne fonctionne que pour vous."],
-  imDealer: ["I’m a Secret Dealer", "Je suis un croupier secret"],
-  dealerTitle: ["Secret Dealer mode", "Mode croupier secret"],
-  dealerSub: ["Give players their personal codes", "Donner aux joueurs leur code personnel"],
-  dealerIntro: ["Enter the PIN printed on your dealer card. Then type each player’s name (or scan it) to get their personal code.", "Entrez le NIP imprimé sur votre carte de croupier. Tapez ensuite le nom de chaque joueur (ou scannez-le) pour obtenir son code personnel."],
-  dealerOwnPin: ["Your dealer PIN", "Votre NIP de croupier"],
-  dealerYouAre: ["You are Secret Dealer {n}", "Vous êtes le croupier secret {n}"],
-  scanPlayer: ["Scan the player’s name", "Scanner le nom du joueur"],
-  scanPlayerPrompt: ["Point at the QR code on the player’s phone", "Pointez vers le code QR sur le téléphone du joueur"],
-  notPlayerCode: ["That isn’t a player’s name code.", "Ce n’est pas le code d’un nom de joueur."],
-  typeNameInstead: ["Type the name instead", "Taper le nom plutôt"],
-  playerNameLbl: ["Player’s name", "Nom du joueur"],
-  nameExactly: ["Spell it like on their phone. Capitals and accents don’t matter.", "Écrivez-le comme sur son téléphone. Majuscules et accents ne comptent pas."],
-  codeFor: ["Code for {name}", "Code pour {name}"],
-  whisperCode: ["Whisper it to them. It only works on their phone.", "Chuchotez-le-lui. Il ne fonctionne que sur son téléphone."],
-  nextPlayer: ["Next player", "Joueur suivant"],
-  dealerLock: ["Lock Dealer mode", "Verrouiller le mode croupier"],
-  dealerShared: ["This party uses one PIN for everyone: just whisper the PIN on your dealer card.", "Cette fête utilise un seul NIP pour tout le monde : chuchotez simplement le NIP de votre carte de croupier."],
-  dealerHowTo: ["Give each player their own code: open the game → ☰ → Secret Dealer mode, enter the PIN below once, then type the player’s name or scan it.", "Donnez à chaque joueur son propre code : ouvrez le jeu → ☰ → Mode croupier secret, entrez une fois le NIP ci-dessous, puis tapez le nom du joueur ou scannez-le."],
-  keepPinSecret: ["Keep this PIN to yourself: players need their personal code, not this PIN.", "Gardez ce NIP pour vous : les joueurs ont besoin de leur code personnel, pas de ce NIP."],
-  dealerModeLbl: ["How dealers give codes", "Comment les croupiers donnent les codes"],
-  dealerModePersonal: ['Personal code for each player', 'Code personnel pour chaque joueur'],
-  dealerModePersonalSub: ['Harder to cheat: dealers use Secret Dealer mode on their phone, and codes can’t be passed around.', 'Plus difficile de tricher : les croupiers utilisent le mode croupier sur leur téléphone, et les codes ne peuvent pas circuler.'],
-  dealerModeShared: ['Same PIN for everyone (default)', 'Même NIP pour tout le monde (par défaut)'],
-  dealerModeSharedSub: ['Simplest: dealers just whisper the PIN on their card. No phone needed.', 'Le plus simple : les croupiers chuchotent le NIP de leur carte. Pas besoin de téléphone.'],
-  proofTitle: ["For the host", "Pour l’hôte"],
-  proofHint: ["The host scans this to check your hand.", "L’hôte scanne ceci pour vérifier votre main."],
-  checkTitle: ["Check hands & rank players", "Vérifier les mains et classer"],
-  checkIntro: ["At the showdown, scan each player’s “For the host” QR code. The game re-checks their cards, matches trade receipts, and ranks everyone.", "À l’abattage, scannez le code QR « Pour l’hôte » de chaque joueur. Le jeu revérifie ses cartes, jumelle les reçus d’échange et classe tout le monde."],
-  checkScan: ["Scan a player’s hand", "Scanner la main d’un joueur"],
-  checkScanPrompt: ["Point at the “For the host” QR code on the showdown screen", "Pointez vers le code QR « Pour l’hôte » à l’écran d’abattage"],
-  notHandCode: ["That isn’t a hand code. Scan the “For the host” QR.", "Ce n’est pas un code de main. Scannez le code QR « Pour l’hôte »."],
-  checkPaste: ["…or paste a hand code", "…ou collez un code de main"],
-  checkAdd: ["Add", "Ajouter"],
-  badHand: ["That hand code isn’t valid.", "Ce code de main n’est pas valide."],
-  checkOk: ["Cards check out", "Cartes vérifiées"],
-  checkBad: ["Cards don’t add up: these aren’t the cards this name would draw", "Les cartes ne concordent pas : ce ne sont pas les cartes que ce nom aurait tirées"],
-  checkJoins: ["Joined {n} times on this phone (new name = new cards?)", "Inscrit {n} fois sur ce téléphone (nouveau nom = nouvelles cartes ?)"],
-  checkTradeWaiting: ["Trade with {name}: scan them to match the receipt", "Échange avec {name} : scannez cette personne pour jumeler le reçu"],
-  checkTradeOk: ["Trade matched with {name} ✓", "Échange jumelé avec {name} ✓"],
-  checkTradeBad: ["Trade receipt doesn’t match (traded more than once?)", "Le reçu d’échange ne concorde pas (plus d’un échange ?)"],
-  checkClear: ["Clear the list", "Vider la liste"],
-  checkClearConfirm: ["Tap again to clear", "Appuyez de nouveau pour vider"],
-  dealerWrongPin: ["That isn’t a dealer PIN. Check your dealer card.", "Ce n’est pas un NIP de croupier. Vérifiez votre carte de croupier."],
-  dealerCodeLbl: ["Your code from Dealer {n}", "Votre code du croupier {n}"],
-  tradeIntroN: ["Stand next to another player. One of you offers a card, the other swaps one back. You get **{n} trades**, each with a **different** player.", "Placez-vous à côté d’un autre joueur. L’un offre une carte, l’autre en redonne une. Vous avez droit à **{n} échanges**, chacun avec un joueur **différent**."],
-  manyLeft: ["{n} trades left", "{n} échanges restants"],
-  noTradesLeft: ["You’ve used all your trades.", "Vous avez utilisé tous vos échanges."],
-  tradeWith: ["With {name}: gave {gave}, got {got}", "Avec {name} : donné {gave}, reçu {got}"],
-  partnerLbl: ["Who are you trading with?", "Avec qui échangez-vous ?"],
-  needPartner: ["Type their name first.", "Tapez d’abord son nom."],
-  selfTrade: ["That’s your own name! Trade with someone else.", "C’est votre propre nom ! Échangez avec quelqu’un d’autre."],
-  samePartner: ["You already traded with {name}. Pick someone new!", "Vous avez déjà échangé avec {name}. Choisissez quelqu’un d’autre !"],
-  tradesPerPlayer: ["Trades per player", "Échanges par joueur"],
-  tradesPerPlayerHelp: ["Each trade must be with a different player. Save, then share the join link so phones pick it up.", "Chaque échange doit se faire avec un joueur différent. Enregistrez, puis partagez le lien pour que les téléphones le reçoivent."],
-  helloTitle: ["Meet & Greet", "Faire connaissance"],
-  helloIntro: ["Say hello to **{n} different players**: scan their hello QR (or type their name and hello code). Then you earn a **Joker**: swap one card for a new one from your deck.", "Dites bonjour à **{n} joueurs différents** : scannez leur code QR de bonjour (ou tapez leur nom et leur code). Vous gagnez alors un **Joker** : échangez une carte contre une nouvelle de votre paquet."],
-  helloMine: ["My hello card: let others scan it", "Ma carte de bonjour : faites-la scanner"],
-  helloCodeLbl: ["Hello code", "Code de bonjour"],
-  helloProgress: ["Met {n} of {total} players", "{n} joueurs rencontrés sur {total}"],
-  helloScan: ["Scan someone’s hello", "Scanner le bonjour de quelqu’un"],
-  helloScanPrompt: ["Point at the hello QR on the other player’s phone", "Pointez vers le code QR de bonjour sur le téléphone de l’autre joueur"],
-  notHelloCode: ["That isn’t a hello code. Ask them to open Meet & Greet.", "Ce n’est pas un code de bonjour. Demandez-lui d’ouvrir « Faire connaissance »."],
-  helloType: ["…or type their name and hello code:", "…ou tapez son nom et son code de bonjour :"],
-  helloAdd: ["Say hello", "Dire bonjour"],
-  helloSelf: ["That’s you! Say hello to someone else.", "C’est vous ! Dites bonjour à quelqu’un d’autre."],
-  helloAgain: ["You already said hello to {name}.", "Vous avez déjà dit bonjour à {name}."],
-  helloBadCode: ["That hello code doesn’t match {name}. Check it with them.", "Ce code ne correspond pas à {name}. Vérifiez-le avec cette personne."],
-  helloAdded: ["Hello, {name}! ({n}/{total})", "Bonjour, {name} ! ({n}/{total})"],
-  jokerEarned: ["Joker earned! Open Meet & Greet to use it.", "Joker gagné ! Ouvrez Rencontres pour l’utiliser."],
-  jokerReady: ["Joker!", "Joker !"],
-  jokerTitle: ["Your Joker", "Votre Joker"],
-  jokerHelp: ["Pick one card to throw away. You’ll get the next card from your own deck. One use only!", "Choisissez une carte à jeter. Vous recevrez la prochaine carte de votre paquet. Une seule fois !"],
-  jokerUse: ["Use my Joker", "Utiliser mon Joker"],
-  jokerUsedToast: ["Joker! {gave} out, {got} in.", "Joker ! {gave} part, {got} arrive."],
-  jokerDone: ["Joker used: {gave} → {got}", "Joker utilisé : {gave} → {got}"],
-  checkSamePartner: ["Traded twice with the same person", "A échangé deux fois avec la même personne"],
-  checkBadHello: ["Meet & Greet codes don’t match", "Les codes de bonjour ne concordent pas"],
-  checkJoker: ["Used their Meet & Greet Joker", "A utilisé son Joker"],
-  revealBtn: ["Showdown reveal (for the TV)", "Dévoilement final (pour la télé)"],
-  revealTitle: ["Showdown reveal", "Dévoilement final"],
-  revealReady: ["Who won?", "Qui a gagné ?"],
-  revealHint: ["{n} hands checked. Reveal them from last place to first.", "{n} mains vérifiées. Dévoilez-les de la dernière à la première place."],
-  revealNext: ["Reveal next", "Dévoiler le suivant"],
-  revealWinnerBtn: ["Reveal the winner!", "Dévoiler le gagnant !"],
-  revealPlace: ["#{n}", "{n}e place"],
-  revealWinner: ["Winner!", "Gagnant !"],
-  revealTie: ["It’s a tie!", "Égalité !"],
-  howTrade: ["How does trading work?", "Comment fonctionne un échange ?"],
-  typeCodeInstead: ["Type the code instead", "Taper le code plutôt"],
-  tradingWith: ["Trading with {name}", "Échange avec {name}"],
-  jokerBlocked: ["The card in your open trade can’t be thrown away.", "La carte de votre échange en cours ne peut pas être jetée."],
-  unknownPlayer: ["someone", "quelqu’un"],
-};
-
-export const _STRINGS = STRINGS; // for tests
-
-/** Translate a key, filling {placeholders}. Falls back to English, then the key. */
-export function tr(key, vars, lang = LANG) {
-  const e = STRINGS[key];
-  let s = e ? e[lang === 'fr' ? 1 : 0] ?? e[0] : key;
-  if (vars) for (const k of Object.keys(vars)) s = s.split(`{${k}}`).join(String(vars[k]));
-  if (lang === 'fr') s = s.replace(/ (?=[?!:;»])/g, '\u202F').replace(/« /g, '«\u202F');
-  return s;
-}
-
-/** Default station names/prompts in both languages (host customisations are shown as typed). */
-const DEFAULT_TEXT = {
-  names: {
-    en: ['Snack Station', 'Photo Wall', 'Couch Corner', 'Secret Dealer 1', 'Secret Dealer 2'],
-    fr: ['Coin des collations', 'Mur de photos', 'Coin du divan', 'Croupier secret 1', 'Croupier secret 2'],
-  },
-  prompts: {
-    en: [
-      'Where do the crunchy treasures hide? Check the snack bowl!',
-      'Look where the family memories hang on the wall.',
-      'Peek where everyone naps on a lazy Sunday.',
-      'Find the Secret Dealer and tell them your best joke for the PIN 🤡',
-      'Find Secret Dealer #2 and give them a compliment (or a high-five!) for the PIN ✋',
-    ],
-    fr: [
-      'Où se cachent les trésors croustillants ? Regardez près du bol de collations !',
-      'Cherchez là où les souvenirs de famille sont accrochés au mur.',
-      'Jetez un œil là où tout le monde fait la sieste le dimanche.',
-      'Trouvez le croupier secret et racontez-lui votre meilleure blague pour obtenir son NIP 🤡',
-      'Trouvez le croupier secret nº 2 et faites-lui un compliment (ou un high five !) pour obtenir son NIP ✋',
-    ],
-  },
-};
-export function stationName(i, lang = LANG) {
-  return DEFAULT_TEXT.names[lang][i];
-}
-/** A station prompt in the current language, unless the host wrote a custom one. */
-/** Undo display-only typography (narrow no-break spaces) so stored text compares cleanly. */
-function plainText(t) {
-  return String(t).replace(/\u202F/g, ' ');
-}
-function isDefaultPrompt(cfg, i) {
-  const p = plainText(cfg.prompts[i]);
-  return p === DEFAULT_TEXT.prompts.en[i] || p === DEFAULT_TEXT.prompts.fr[i];
-}
-export function stationPrompt(cfg, i, lang = LANG) {
-  const out = isDefaultPrompt(cfg, i) ? DEFAULT_TEXT.prompts[lang][i] : cfg.prompts[i];
-  return lang === 'fr' ? out.replace(/ (?=[?!:;»])/g, '\u202F') : out;
-}
-
-export function detectLang() {
-  try {
-    const langs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
-    return langs.some((l) => /^fr\b/i.test(l || '')) && /^fr\b/i.test(langs[0] || '') ? 'fr' : 'en';
-  } catch {
-    return 'en';
-  }
-}
-
-/* =====================================================================
- * 1. PURE GAME LOGIC (exported for unit tests)
- * ===================================================================== */
-
-export const SUITS = ['S', 'H', 'D', 'C'];
-const RANK_CHARS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'];
-const RANK_FROM_CHAR = Object.fromEntries(RANK_CHARS.map((c, i) => [c, i + 2]));
-const RANK_I18N = {
-  en: {
-    word: { 14: 'Ace', 13: 'King', 12: 'Queen', 11: 'Jack' },
-    plural: { 14: 'Aces', 13: 'Kings', 12: 'Queens', 11: 'Jacks' },
-    suit: { S: 'Spades', H: 'Hearts', D: 'Diamonds', C: 'Clubs' },
-  },
-  fr: {
-    word: { 14: 'as', 13: 'roi', 12: 'dame', 11: 'valet' },
-    plural: { 14: 'as', 13: 'rois', 12: 'dames', 11: 'valets' },
-    suit: { S: 'pique', H: 'cœur', D: 'carreau', C: 'trèfle' },
-  },
-};
-
-export const DEFAULT_SALT = 'FAMILY-POKER-2026';
-
-export const DEFAULT_CONFIG = {
-  words: ['SNACKS', 'PHOTOS', 'COUCH'],
-  pins: ['1955', '2026'],
-  names: DEFAULT_TEXT.names.en,
-  prompts: DEFAULT_TEXT.prompts.en,
-  salt: DEFAULT_SALT,
-  baseUrl: '',
-  dealerMode: 'shared', // 'shared' = one PIN for everyone; 'personal' = each player gets their own dealer code
-  tradeLimit: 2, // trades per player, each with a different partner
-};
-
-export function cyrb128(str) {
-  let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
-  for (let i = 0, k; i < str.length; i++) {
-    k = str.charCodeAt(i);
-    h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
-    h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
-    h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
-    h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
-  }
-  h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
-  h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
-  h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
-  h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
-  h1 ^= h2 ^ h3 ^ h4;
-  h2 ^= h1;
-  h3 ^= h1;
-  h4 ^= h1;
-  return [h1 >>> 0, h2 >>> 0, h3 >>> 0, h4 >>> 0];
-}
-
-function mulberry32(a) {
-  return function () {
-    a |= 0;
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-export function normalizeName(name) {
-  return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
-export function fullDeck() {
-  const d = [];
-  for (const s of SUITS) for (const r of RANK_CHARS) d.push(r + s);
-  return d;
-}
-
-/** Deterministic, fair Fisher–Yates shuffle seeded by player name + salt. */
-export function shuffledDeck(name, salt = DEFAULT_SALT) {
-  const rand = mulberry32(cyrb128(normalizeName(name) + '|' + salt)[0]);
-  const deck = fullDeck();
-  for (let i = deck.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}
-
-/** Draw the next card from the player's own deck that they don't hold and never gave away. */
-export function drawNext(player, salt = DEFAULT_SALT) {
-  const deck = shuffledDeck(player.name, salt);
-  let pos = player.deckPos || 0;
-  const held = new Set([...(player.slots || []).filter(Boolean), ...(player.given || []), ...(player.discarded || [])]);
-  while (pos < deck.length) {
-    const c = deck[pos++];
-    if (!held.has(c)) return { card: c, deckPos: pos };
-  }
-  return { card: null, deckPos: pos };
-}
-
-export function parseCard(id) {
-  return { r: RANK_FROM_CHAR[id[0]], s: id[1] };
-}
-export function rankLabel(r) {
-  return r === 10 ? '10' : RANK_CHARS[r - 2];
-}
-function rankWord(r, lang = LANG) {
-  return RANK_I18N[lang].word[r] || String(r);
-}
-function rankPlural(r, lang = LANG) {
-  return RANK_I18N[lang].plural[r] || (lang === 'fr' ? String(r) : `${r}s`);
-}
-/** French "de Rois" / "d’As" / "de 8". */
-function deRank(r) {
-  const p = rankPlural(r, 'fr');
-  return /^[aeiou]/i.test(p) ? `d’${p}` : `de ${p}`;
-}
-/** French "à l’as" / "au roi" / "au 10". */
-function auRank(r) {
-  const w = rankWord(r, 'fr');
-  return /^[aeiou]/i.test(w) ? `à l’${w}` : `au ${w}`;
-}
-export function cardName(id, lang = LANG) {
-  const { r, s } = parseCard(id);
-  if (lang === 'fr') {
-    const n = `${rankWord(r, 'fr')} de ${RANK_I18N.fr.suit[s]}`;
-    return n.charAt(0).toUpperCase() + n.slice(1); // "Dame de cœur"
-  }
-  return `${rankWord(r, 'en')} of ${RANK_I18N.en.suit[s]}`;
-}
-
-const CATEGORY_I18N = {
-  en: ['High Card', 'One Pair', 'Two Pair', 'Three of a Kind', 'Straight', 'Flush', 'Full House', 'Four of a Kind', 'Straight Flush', 'Royal Flush'],
-  fr: ['Carte haute', 'Paire', 'Double paire', 'Brelan', 'Quinte', 'Couleur', 'Full', 'Carré', 'Quinte flush', 'Quinte flush royale'],
-};
-export const CATEGORY_NAMES = CATEGORY_I18N.en;
-export function categoryName(cat, lang = LANG) {
-  return CATEGORY_I18N[lang][cat];
-}
-
-/** Localised names for made hands and draws (also used for 1–4 card hands). */
-function madeTitle(kind, a, b, lang) {
-  if (lang === 'fr') {
-    switch (kind) {
-      case 'royal':
-        return 'Quinte flush royale';
-      case 'sflush':
-        return `Quinte flush ${auRank(a)}`;
-      case 'quads':
-        return `Carré ${deRank(a)}`;
-      case 'full':
-        return `Full aux ${rankPlural(a, 'fr')} par les ${rankPlural(b, 'fr')}`;
-      case 'flush':
-        return `Couleur ${auRank(a)}`;
-      case 'straight':
-        return `Quinte ${auRank(a)}`;
-      case 'trips':
-        return `Brelan ${deRank(a)}`;
-      case 'twopair':
-        return `Double paire, ${rankPlural(a, 'fr')} et ${rankPlural(b, 'fr')}`;
-      case 'pair':
-        return `Paire ${deRank(a)}`;
-      case 'high':
-        return `Carte haute\u202F: ${rankWord(a, 'fr')}`;
-      case 'none':
-        return 'Aucune carte';
-      case 'flush4':
-        return 'Presque une couleur (4 cartes)';
-      case 'oesd':
-        return 'Presque une quinte (2 façons)';
-      case 'sdraw':
-        return 'Presque une quinte';
-      case 'flush3':
-        return '3 cartes de même couleur';
-      default:
-        return '';
-    }
-  }
-  switch (kind) {
-    case 'royal':
-      return 'Royal Flush';
-    case 'sflush':
-      return `Straight Flush, ${rankWord(a, 'en')} high`;
-    case 'quads':
-      return `Four of a Kind, ${rankPlural(a, 'en')}`;
-    case 'full':
-      return `Full House, ${rankPlural(a, 'en')} full of ${rankPlural(b, 'en')}`;
-    case 'flush':
-      return `Flush, ${rankWord(a, 'en')} high`;
-    case 'straight':
-      return `Straight, ${rankWord(a, 'en')} high`;
-    case 'trips':
-      return `Three of a Kind, ${rankPlural(a, 'en')}`;
-    case 'twopair':
-      return `Two Pair, ${rankPlural(a, 'en')} and ${rankPlural(b, 'en')}`;
-    case 'pair':
-      return `Pair of ${rankPlural(a, 'en')}`;
-    case 'high':
-      return `${rankWord(a, 'en')} High`;
-    case 'none':
-      return 'No cards yet';
-    case 'flush4':
-      return 'Almost a Flush (4 cards)';
-    case 'oesd':
-      return 'Almost a Straight (2 ways)';
-    case 'sdraw':
-      return 'Almost a Straight';
-    case 'flush3':
-      return '3 cards of one suit';
-    default:
-      return '';
-  }
-}
-
-function groupRanks(ranks) {
-  const counts = {};
-  for (const r of ranks) counts[r] = (counts[r] || 0) + 1;
-  return Object.entries(counts)
-    .map(([r, n]) => ({ r: +r, n }))
-    .sort((a, b) => b.n - a.n || b.r - a.r);
-}
-
-function straightHigh(ranks) {
-  const u = [...new Set(ranks)].sort((a, b) => b - a);
-  if (u.length !== 5) return 0;
-  if (u[0] - u[4] === 4) return u[0];
-  if (u.join(',') === '14,5,4,3,2') return 5;
-  return 0;
-}
-
-/** Category + tiebreak key from 5 ranks and a flush flag. */
-export function evalRanks(ranks, isFlush) {
-  const g = groupRanks(ranks);
-  const sh = straightHigh(ranks);
-  const desc = [...ranks].sort((a, b) => b - a);
-  if (sh && isFlush) return { cat: 8, key: [8, sh] };
-  if (g[0].n === 4) return { cat: 7, key: [7, g[0].r, g[1].r] };
-  if (g[0].n === 3 && g[1].n === 2) return { cat: 6, key: [6, g[0].r, g[1].r] };
-  if (isFlush) return { cat: 5, key: [5, ...desc] };
-  if (sh) return { cat: 4, key: [4, sh] };
-  if (g[0].n === 3) return { cat: 3, key: [3, g[0].r, g[1].r, g[2].r] };
-  if (g[0].n === 2 && g[1].n === 2) return { cat: 2, key: [2, g[0].r, g[1].r, g[2].r] };
-  if (g[0].n === 2) return { cat: 1, key: [1, g[0].r, g[1].r, g[2].r, g[3].r] };
-  return { cat: 0, key: [0, ...desc] };
-}
-
-function keyNum(key) {
-  const k = [...key];
-  while (k.length < 6) k.push(0);
-  return k.reduce((n, x) => n * 15 + x, 0);
-}
-
-/** Every distinct 5-card hand class, ordered weakest → strongest (7,462 classes). */
-const CLASS_INDEX = (() => {
-  const keys = new Set();
-  for (let a = 2; a <= 14; a++)
-    for (let b = a; b <= 14; b++)
-      for (let c = b; c <= 14; c++)
-        for (let d = c; d <= 14; d++)
-          for (let e = d; e <= 14; e++) {
-            if (a === e) continue; // five of a kind is impossible
-            const ranks = [a, b, c, d, e];
-            keys.add(keyNum(evalRanks(ranks, false).key));
-            if (a < b && b < c && c < d && d < e) keys.add(keyNum(evalRanks(ranks, true).key));
-          }
-  const sorted = [...keys].sort((x, y) => x - y);
-  return { map: new Map(sorted.map((k, i) => [k, i])), count: sorted.length };
-})();
-export const HAND_CLASS_COUNT = CLASS_INDEX.count;
-
-const CAT_KIND = ['high', 'pair', 'twopair', 'trips', 'straight', 'flush', 'full', 'quads', 'sflush', 'royal'];
-function titleFor(cat, key, lang = LANG) {
-  return madeTitle(CAT_KIND[cat], key[1], key[2], lang);
-}
-
-/** Official evaluation of a complete 5-card hand. Score 0–9999, unique per hand class. */
-export function evaluate5(ids, lang = LANG) {
-  const cards = ids.map(parseCard);
-  const isFlush = cards.every((c) => c.s === cards[0].s);
-  const { cat, key } = evalRanks(cards.map((c) => c.r), isFlush);
-  const idx = CLASS_INDEX.map.get(keyNum(key));
-  const score = Math.floor((idx * 9999) / (CLASS_INDEX.count - 1));
-  const displayCat = cat === 8 && key[1] === 14 ? 9 : cat;
-  return { cat: displayCat, title: titleFor(displayCat, key, lang), score, category: categoryName(displayCat, lang) };
-}
-
-/** Live label for 0–5 cards, e.g. "Pair of Queens" or "4-Card Flush Draw". */
-export function describeHand(ids, lang = LANG) {
-  const cards = ids.filter(Boolean);
-  const T = (kind, a, b) => madeTitle(kind, a, b, lang);
-  if (cards.length === 0) return { title: T('none'), cat: -1, made: false };
-  if (cards.length === 5) {
-    const e = evaluate5(cards, lang);
-    return { title: e.title, cat: e.cat, made: e.cat >= 1, score: e.score };
-  }
-  const parsed = cards.map(parseCard);
-  const ranks = parsed.map((c) => c.r);
-  const g = groupRanks(ranks);
-  if (g[0].n === 4) return { title: T('quads', g[0].r), cat: 7, made: true };
-  if (g[0].n === 3) return { title: T('trips', g[0].r), cat: 3, made: true };
-  if (g[0].n === 2 && g[1] && g[1].n === 2)
-    return { title: T('twopair', g[0].r, g[1].r), cat: 2, made: true };
-  if (g[0].n === 2) return { title: T('pair', g[0].r), cat: 1, made: true };
-  const sameSuit = parsed.every((c) => c.s === parsed[0].s);
-  if (cards.length === 4 && sameSuit) return { title: T('flush4'), cat: 0, made: false };
-  if (cards.length === 4) {
-    const u = [...ranks].sort((a, b) => b - a);
-    const span = u[0] - u[3];
-    if (span === 3 && u[0] < 14 && u[3] > 2) return { title: T('oesd'), cat: 0, made: false };
-    const low = u.map((r) => (r === 14 ? 1 : r)).sort((a, b) => b - a);
-    if (span <= 4 || low[0] - low[3] <= 4) return { title: T('sdraw'), cat: 0, made: false };
-  }
-  if (cards.length === 3 && sameSuit) return { title: T('flush3'), cat: 0, made: false };
-  return { title: T('high', Math.max(...ranks)), cat: 0, made: false };
-}
-
-/** Which cards make up the hand (for gold highlights). */
-export function keyCards(ids) {
-  const cards = ids.filter(Boolean);
-  if (cards.length === 5) {
-    const { cat } = evaluate5(cards);
-    if ([4, 5, 6, 8, 9].includes(cat)) return new Set(cards);
-  }
-  const g = groupRanks(cards.map((c) => parseCard(c).r)).filter((x) => x.n >= 2).map((x) => x.r);
-  return new Set(cards.filter((c) => g.includes(parseCard(c).r)));
-}
-
-/* ---------- Trade codes: rank + suit + check digit ---------- */
-
-function checkDigit(str) {
-  return cyrb128(str)[1] % 10;
-}
-export function offerCode(card) {
-  return card + checkDigit('OFFER|' + card);
-}
-export function returnCode(returnCard, offeredCard) {
-  return returnCard + checkDigit('RETURN|' + returnCard + '|' + offeredCard);
-}
-export function formatCode(code) {
-  return code ? `${code.slice(0, 2)}-${code.slice(2)}` : '';
-}
-/** Normalise what a player typed: case, dashes, spaces, "10" → T, suit symbols. */
-export function normalizeCodeInput(input) {
-  return String(input || '')
-    .toUpperCase()
-    .replace(/♠|♤/g, 'S')
-    .replace(/♥|♡/g, 'H')
-    .replace(/♦|♢/g, 'D')
-    .replace(/♣|♧/g, 'C')
-    .replace(/[\s\-_.·]/g, '')
-    .replace(/^10/, 'T')
-    .replace(/^0/, 'T');
-}
-function splitCode(input) {
-  const s = normalizeCodeInput(input);
-  if (!/^[2-9TJQKA][SHDC][0-9]$/.test(s)) return null;
-  return { card: s.slice(0, 2), digit: +s[2] };
-}
-export function parseOfferCode(input) {
-  const p = splitCode(input);
-  if (!p || checkDigit('OFFER|' + p.card) !== p.digit) return null;
-  return p.card;
-}
-export function parseReturnCode(input, offeredCard) {
-  const p = splitCode(input);
-  if (!p || checkDigit('RETURN|' + p.card + '|' + offeredCard) !== p.digit) return null;
-  return p.card;
-}
-
-/* ---------- Base64url helpers (UTF-8 safe) ---------- */
-
-function bytesToB64u(bytes) {
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-function b64uToBytes(str) {
-  const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
-  const bin = atob(b64 + '==='.slice((b64.length + 3) % 4));
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-/* ---------- Host config sharing (?g=) ---------- */
-
-const XOR_KEY = 'POKER-RUN';
-function xorBytes(bytes) {
-  return bytes.map((b, i) => b ^ XOR_KEY.charCodeAt(i % XOR_KEY.length));
-}
-export function isCustomConfig(cfg) {
-  return (
-    cfg.words.join('|') !== DEFAULT_CONFIG.words.join('|') ||
-    cfg.pins.join('|') !== DEFAULT_CONFIG.pins.join('|') ||
-    cfg.salt !== DEFAULT_CONFIG.salt ||
-    (cfg.dealerMode || 'shared') !== DEFAULT_CONFIG.dealerMode ||
-    (cfg.tradeLimit || 2) !== DEFAULT_CONFIG.tradeLimit ||
-    cfg.prompts[3] !== DEFAULT_CONFIG.prompts[3] ||
-    cfg.prompts[4] !== DEFAULT_CONFIG.prompts[4]
-  );
-}
-export function encodeConfig(cfg) {
-  const o = { w: cfg.words, p: cfg.pins, s: cfg.salt };
-  if (cfg.dealerMode === 'personal') o.m = 'p';
-  if ((cfg.tradeLimit || 2) !== 2) o.t = cfg.tradeLimit;
-  if (cfg.prompts[3] !== DEFAULT_CONFIG.prompts[3] || cfg.prompts[4] !== DEFAULT_CONFIG.prompts[4])
-    o.d = [cfg.prompts[3], cfg.prompts[4]];
-  return bytesToB64u(xorBytes(new TextEncoder().encode(JSON.stringify(o))));
-}
-export function decodeConfig(str, base = DEFAULT_CONFIG) {
-  try {
-    const o = JSON.parse(new TextDecoder().decode(xorBytes(b64uToBytes(str))));
-    if (!Array.isArray(o.w) || o.w.length !== 3 || !Array.isArray(o.p) || o.p.length !== 2) return null;
-    if (!o.w.every((w) => typeof w === 'string' && w.trim())) return null;
-    if (!o.p.every((p) => /^\d{4}$/.test(p))) return null;
-    const prompts = [...base.prompts];
-    if (Array.isArray(o.d) && o.d.length === 2) {
-      prompts[3] = String(o.d[0]);
-      prompts[4] = String(o.d[1]);
-    }
-    return { words: o.w.map(String), pins: o.p.map(String), salt: String(o.s || DEFAULT_SALT), prompts, dealerMode: o.m === 'p' ? 'personal' : 'shared', tradeLimit: [1, 2, 3].includes(o.t) ? o.t : 2 };
-  } catch {
-    return null;
-  }
-}
-
-/* ---------- Station matching ---------- */
-
-export function normalizeWord(s) {
-  return String(s || '').trim().toUpperCase().replace(/\s+/g, '');
-}
-export const MASTER_PIN = -2;
-/** Returns station index 0–4, -1 for no match, or MASTER_PIN when a dealer's own PIN is typed in personal mode. */
-export function matchStation(input, cfg, playerName = '') {
-  const w = normalizeWord(input);
-  if (!w) return -1;
-  for (let i = 0; i < 3; i++) if (w === normalizeWord(cfg.words[i])) return i;
-  if (/^\d{4}$/.test(w)) {
-    if (cfg.dealerMode !== 'personal') {
-      for (let j = 0; j < 2; j++) if (w === cfg.pins[j]) return 3 + j;
-    } else {
-      if (playerName) for (let j = 0; j < 2; j++) if (w === dealerCode(j, playerName, cfg)) return 3 + j;
-      if (cfg.pins.includes(w)) return MASTER_PIN;
-    }
-  }
-  return -1;
-}
-
-/** Turn a scanned QR payload into { code, g }: a game URL (?code=&g=) or a bare word/PIN. */
-export function codeFromScan(text) {
-  const t = String(text || '').trim();
-  if (!t) return null;
-  if (/^https?:\/\//i.test(t)) {
-    try {
-      const u = new URL(t);
-      const code = u.searchParams.get('code');
-      const g = u.searchParams.get('g');
-      if (code) return { code: normalizeWord(code), g: g || null };
-      if (g) return { code: null, g };
-    } catch {
-      /* not a URL after all */
-    }
-    return null;
-  }
-  const w = normalizeWord(t);
-  return /^[A-Z0-9]{2,16}$/.test(w) ? { code: w, g: null } : null;
-}
-
-/* ---------- Fair play: dealer codes, trade receipts, QR payloads, hand check ---------- */
-
-/** Name as the dealer might type it: case, spaces and accents don't matter ("Pépère" = "pepere"). */
-export function dealerName(name) {
-  return normalizeName(name)
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '');
-}
-/** A dealer's personal 4-digit code for one player (never equal to the dealer's own PIN). */
-export function dealerCode(j, name, cfg) {
-  let n = cyrb128(`DEALER|${j}|${dealerName(name)}|${cfg.pins[j]}|${cfg.salt}`)[3] % 10000;
-  let code = String(n).padStart(4, '0');
-  while (cfg.pins.includes(code)) {
-    n = (n + 1) % 10000;
-    code = String(n).padStart(4, '0');
-  }
-  return code;
-}
-/** Short code both trading phones show; the host matches them in pairs. */
-export function tradeReceipt(offeredCard, returnedCard) {
-  return cyrb128(`RECEIPT|${offeredCard}|${returnedCard}`)[0].toString(36).toUpperCase().padStart(4, '0').slice(-4);
-}
-
-const QR_PREFIX = { offer: 'POKERRUN-OFFER:', return: 'POKERRUN-RETURN:', player: 'POKERRUN-PLAYER:', hand: 'POKERRUN-HAND:', hello: 'POKERRUN-HELLO:' };
-export function qrPayload(kind, value) {
-  return QR_PREFIX[kind] + value;
-}
-/** "code|name" pieces used in trade and hello QR codes. */
-export function packParts(...parts) {
-  return parts.map((x) => encodeURIComponent(String(x ?? ''))).join('|');
-}
-export function unpackParts(value) {
-  return String(value || '')
-    .split('|')
-    .map((x) => {
-      try {
-        return decodeURIComponent(x);
-      } catch {
-        return x;
-      }
-    });
-}
-/** Read one of our QR payloads; returns the value or null. Also accepts a bare value for codes. */
-export function readQr(kind, text) {
-  const t = String(text || '').trim();
-  if (t.startsWith(QR_PREFIX[kind])) return t.slice(QR_PREFIX[kind].length);
-  if (kind === 'hand' && /^PR1-/i.test(t)) return t;
-  if ((kind === 'offer' || kind === 'return') && /^[0-9A-Z]{2,3}[-\s]?\d$/i.test(t)) return t;
-  return null;
-}
-
-/** Hello code a player shows at Meet & Greet; proves you actually met them (host can re-check it). */
-export function helloCode(name, salt = DEFAULT_SALT) {
-  return cyrb128(`HELLO|${dealerName(name)}|${salt}`)[2].toString(36).toUpperCase().padStart(4, '0').slice(-4);
-}
-export const HELLOS_FOR_JOKER = 3;
-
-/** Bring older saved hands (single `trade` object) up to the multi-trade shape. */
-export function normalizePlayer(p) {
-  if (!p) return p;
-  const out = { given: [], deckPos: 0, discarded: [], met: [], joker: null, ...p };
-  const legacy = out.trade || {};
-  if (!Array.isArray(out.trades) || (!out.trades.length && legacy.used && legacy.got)) {
-    const t = legacy;
-    out.trades = t.used && t.got ? [{ role: t.role || 'A', partner: t.partner || '', gave: t.gave, got: t.got, receipt: t.receipt || tradeReceipt(t.role === 'B' ? t.got : t.gave, t.role === 'B' ? t.gave : t.got) }] : [];
-    out.trade = t.offer ? { offer: t.offer } : t.used && t.role === 'B' && t.returnCode && !t.bDone ? { pending: { returnCode: t.returnCode, receipt: t.receipt, gave: t.gave, got: t.got, slot: t.slot, partner: '' } } : {};
-  }
-  if (!out.trade || typeof out.trade !== 'object') out.trade = {};
-  return out;
-}
-
-/**
- * Recompute a hand from the player's own shuffled deck. Every card the player ever held
- * (hand + traded away + discarded with the Joker) must come from their deck in draw order,
- * or from a trade. Also checks the number of trades, distinct partners and Meet & Greet codes.
- */
-export function verifyHand(p0, salt = DEFAULT_SALT, tradeLimit = 2) {
-  const p = normalizePlayer(p0);
-  const problems = [];
-  const deck = shuffledDeck(p.name, salt);
-  const pos = Number(p.deckPos) || 0;
-  if (pos < 0 || pos > 52) problems.push('deck');
-  const early = new Set(deck.slice(0, pos));
-  const slots = (p.slots || []).filter(Boolean);
-  const holdings = [...slots, ...(p.given || []), ...(p.discarded || [])];
-  const count = (arr) => arr.reduce((m, c) => m.set(c, (m.get(c) || 0) + 1), new Map());
-  const held = count(holdings);
-  const received = count(p.trades.map((t) => t.got));
-  for (const [c, n] of held) if (n > (early.has(c) ? 1 : 0) + (received.get(c) || 0)) problems.push('cards');
-  for (const c of early) if (!held.has(c)) problems.push('cards'); // a card drawn from the deck that vanished
-  if (new Set(slots).size !== slots.length) problems.push('cards');
-  if ((p.given || []).length !== p.trades.length) problems.push('cards');
-  if (p.trades.length > tradeLimit) problems.push('trades');
-  const partners = p.trades.map((t) => dealerName(t.partner || '')).filter(Boolean);
-  if (new Set(partners).size !== partners.length) problems.push('partners');
-  const met = p.met || [];
-  const metNames = met.map((m) => dealerName(m.n));
-  if (met.some((m) => m.c !== helloCode(m.n, salt)) || new Set(metNames).size !== metNames.length || metNames.includes(dealerName(p.name)))
-    problems.push('met');
-  if ((p.discarded || []).length > 1 || ((p.discarded || []).length && met.length < HELLOS_FOR_JOKER)) problems.push('joker');
-  return { ok: problems.length === 0, problems: [...new Set(problems)] };
-}
-
-/* ---------- Backup / restore save string ---------- */
-
-function chk(str) {
-  return (cyrb128('SAVE|' + str)[2] % 1296).toString(36).toUpperCase().padStart(2, '0');
-}
-export function newPlayer(name, avatar) {
-  return {
-    name: String(name).trim().slice(0, 24),
-    avatar,
-    slots: [null, null, null, null, null],
-    deckPos: 0,
-    given: [],
-    trade: {},
-    trades: [],
-    met: [],
-    discarded: [],
-    showdownSeen: false,
-  };
-}
-function compactTrade(t) {
-  if (!t) return {};
-  if (t.offer) return { offer: t.offer };
-  if (t.pending) return { pending: { ...t.pending, before: undefined } };
-  return {};
-}
-export function encodeSave(player, cfg) {
-  const o = {
-    v: 1,
-    n: player.name,
-    a: player.avatar,
-    s: player.slots.map((c) => c || '--').join(''),
-    p: player.deckPos,
-    g: (player.given || []).join(''),
-    t: compactTrade(player.trade),
-    x: player.trades || [],
-  };
-  if ((player.discarded || []).length) o.d = player.discarded.join('');
-  if ((player.met || []).length) o.m = player.met;
-  if (player.joinNo > 1) o.j = player.joinNo;
-  if (cfg && isCustomConfig(cfg)) o.c = encodeConfig(cfg);
-  const body = bytesToB64u(new TextEncoder().encode(JSON.stringify(o)));
-  return `PR1-${body}-${chk(body)}`;
-}
-export function decodeSave(str) {
-  const m = String(str || '').replace(/\s+/g, '').match(/^PR1-([A-Za-z0-9_-]+)-([A-Z0-9]{2})$/i);
-  if (!m || chk(m[1]) !== m[2].toUpperCase()) return null;
-  try {
-    const o = JSON.parse(new TextDecoder().decode(b64uToBytes(m[1])));
-    if (o.v !== 1 || typeof o.n !== 'string' || typeof o.s !== 'string' || o.s.length !== 10) return null;
-    const valid = new Set(fullDeck());
-    const slots = [];
-    for (let i = 0; i < 5; i++) {
-      const c = o.s.slice(i * 2, i * 2 + 2);
-      if (c === '--') slots.push(null);
-      else if (valid.has(c)) slots.push(c);
-      else return null;
-    }
-    const given = (o.g || '').match(/.{2}/g) || [];
-    const player = {
-      name: o.n,
-      avatar: o.a || '🙂',
-      slots,
-      deckPos: Number(o.p) || 0,
-      given: given.filter((c) => valid.has(c)),
-      trade: o.t && typeof o.t === 'object' ? o.t : {},
-      showdownSeen: slots.every(Boolean),
-      joinNo: Number(o.j) || 1,
-      discarded: ((o.d || '').match(/.{2}/g) || []).filter((c) => valid.has(c)),
-      met: Array.isArray(o.m) ? o.m.filter((m) => m && typeof m.n === 'string') : [],
-    };
-    if (Array.isArray(o.x)) player.trades = o.x.filter((t) => t && valid.has(t.got) && valid.has(t.gave));
-    return { player: normalizePlayer(player), config: o.c ? decodeConfig(o.c) : null };
-  } catch {
-    return null;
-  }
-}
+// The tests import the game logic from here too.
+export * from './game.js';
+export { tr, _STRINGS };
 
 /* =====================================================================
  * 2. BROWSER HELPERS (storage, confetti bus, platform detection)
@@ -1102,7 +92,6 @@ const KEY_PLAYER = 'pokerrun.player.v1';
 const KEY_CONFIG = 'pokerrun.config.v1';
 const KEY_PENDING = 'pokerrun.pendingCode';
 const KEY_BANNER = 'pokerrun.bannerHidden';
-const KEY_LANG = 'pokerrun.lang';
 const KEY_JOINS = 'pokerrun.joins';
 
 const store = (() => {
@@ -1704,30 +693,6 @@ function Rich({ text, slots = {} }) {
   );
 }
 
-function LangToggle({ lang, onChange, className = '' }) {
-  return (
-    <div role="group" aria-label={tr('language')} className={`inline-flex gap-1 rounded-full bg-black/25 border border-white/20 p-0.5 ${className}`}>
-      {[
-        ['en', 'EN', 'English'],
-        ['fr', 'FR', 'Français'],
-      ].map(([l, short, full]) => (
-        <button
-          key={l}
-          type="button"
-          lang={l}
-          onClick={() => onChange(l)}
-          aria-pressed={lang === l}
-          aria-label={full}
-          data-testid={`lang-${l}`}
-          className={`btn-press min-w-[56px] min-h-[48px] px-3 rounded-full font-bold text-base ${lang === l ? 'bg-gold-400 text-felt-950' : 'text-ivory-100/90'}`}
-        >
-          {short}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 const inputCls =
   'w-full min-h-[56px] rounded-2xl bg-ivory-50 text-ink px-4 text-xl font-bold tracking-wider placeholder:text-ink/75 placeholder:font-normal placeholder:tracking-normal outline-none ring-2 ring-transparent focus:ring-4 focus:ring-gold-300';
 
@@ -1768,7 +733,7 @@ function Toast({ toast, onDismiss }) {
 
 const AVATARS = ['🦊', '🐼', '🐸', '🦄', '🐙', '🦁', '🐯', '🐨', '🐵', '🐧', '🦖', '🐢', '🐝', '🦋', '🌻', '🍕', '🚀', '⭐', '🎩', '👑'];
 
-function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall, onRestore, lang, onLang, onDealer }) {
+function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall, onRestore, onDealer }) {
   const [name, setName] = useState('');
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [avatar, setAvatar] = useState('🦊');
@@ -1776,10 +741,7 @@ function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall, on
   return (
     <main className="safe-top safe-x">
       <div className="relative max-w-md mx-auto pt-2">
-        <div className="absolute right-0 top-2 z-10">
-          <LangToggle lang={lang} onChange={onLang} />
-        </div>
-        <div className="text-center pt-14">
+        <div className="text-center pt-8">
           <div className="flex justify-center gap-1 mb-3" aria-hidden="true">
             {['AS', 'KH', 'QD', 'JC', 'TS'].map((c, i) => (
               <div key={c} className="w-12 aspect-[5/7]" style={{ transform: `rotate(${(i - 2) * 8}deg) translateY(${Math.abs(i - 2) * 5}px)` }}>
@@ -2843,7 +1805,7 @@ function RestoreForm({ onRestore }) {
   );
 }
 
-function SettingsModal({ open, onClose, player, config, onRestore, onLeave, install, onInstall, lang, onLang, onDealer }) {
+function SettingsModal({ open, onClose, player, config, onRestore, onLeave, install, onInstall, onDealer }) {
   const [tab, setTab] = useState('backup');
   const [leaveArm, setLeaveArm] = useState(false);
   useEffect(() => {
@@ -2851,10 +1813,6 @@ function SettingsModal({ open, onClose, player, config, onRestore, onLeave, inst
   }, [open]);
   return (
     <Modal open={open} onClose={onClose} title={tr('settingsTitle')} icon={<Settings className="w-6 h-6 text-gold-300" />} testId="settings-modal">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <span className="font-bold text-lg">{tr('language')}</span>
-        <LangToggle lang={lang} onChange={onLang} />
-      </div>
       <div className="grid grid-cols-2 gap-2 mb-4">
         {[
           ['backup', tr('backupTab')],
@@ -3924,32 +2882,11 @@ function HostPanel({ open, onClose, config, onSave, onReset, onPrint, onCheck })
   );
 }
 
-/** Short label in both languages, e.g. "Secret word · Mot secret". */
-function both(key, vars) {
-  const en = tr(key, vars, 'en');
-  const fr = tr(key, vars, 'fr');
-  return en === fr ? en : `${en} · ${fr}`;
-}
-/** Two stacked lines: English, then French in italics (skipped when identical). */
-function Both({ en, fr, className = '' }) {
-  return (
-    <div className={className}>
-      <p lang="en">
-        <Rich text={en} />
-      </p>
-      {fr && fr !== en && (
-        <p lang="fr" className="italic">
-          <Rich text={fr} />
-        </p>
-      )}
-    </div>
-  );
-}
-
 function PrintView({ config, onClose }) {
   const base = (config.baseUrl || defaultBaseUrl()).trim();
   const g = isCustomConfig(config) ? `&g=${encodeConfig(config)}` : '';
   const joinUrl = base + (g ? `?${g.slice(1)}` : '');
+  const personal = config.dealerMode === 'personal';
   return (
     <div className="print-sheet fixed inset-0 z-[90] overflow-y-auto bg-stone-100 text-ink" data-testid="print-view">
       <div className="no-print sticky top-0 z-10 safe-top safe-x pb-3 bg-felt-900 text-ivory-50 flex items-center gap-2 shadow-lg">
@@ -3969,51 +2906,48 @@ function PrintView({ config, onClose }) {
               <div className="flex items-center gap-1 text-sm uppercase tracking-[0.18em] font-bold text-felt-700">
                 <SuitIcon suit={SUITS[i]} className="w-4 h-4" /> Station {i + 1}
               </div>
-              <div className="font-display font-black text-2xl mt-1 leading-tight">
-                {stationName(i, 'en')}
-                <span className="block text-lg opacity-70">{stationName(i, 'fr')}</span>
-              </div>
-              <Both className="mt-1 text-ink/75 text-sm space-y-0.5" en={stationPrompt(config, i, 'en')} fr={stationPrompt(config, i, 'fr')} />
-              <div className="mt-3 text-xs uppercase tracking-[0.18em] text-ink/75">{both('secretWord')}</div>
+              <div className="font-display font-black text-2xl mt-1 leading-tight">{stationName(i)}</div>
+              <p className="mt-1 text-ink/75 text-sm">
+                <Rich text={stationPrompt(config, i)} />
+              </p>
+              <div className="mt-3 text-xs uppercase tracking-[0.18em] text-ink/75">{tr('secretWord')}</div>
               <div className="font-display font-black text-4xl tracking-widest">{config.words[i]}</div>
               <QRCodeSVG text={`${base}?code=${encodeURIComponent(config.words[i])}${g}`} className="w-36 h-36 mt-3" />
-              <Both className="mt-2 text-xs text-ink/75 space-y-0.5" en={tr('scanOrType', null, 'en')} fr={tr('scanOrType', null, 'fr')} />
-              <Both className="mt-1 text-xs text-ink/75 space-y-0.5" en={tr('installedScan', null, 'en')} fr={tr('installedScan', null, 'fr')} />
+              <p className="mt-2 text-xs text-ink/75">
+                <Rich text={tr('scanOrType')} />
+              </p>
+              <p className="mt-1 text-xs text-ink/75">
+                <Rich text={tr('installedScan')} />
+              </p>
             </div>
           ))}
           {[0, 1].map((j) => (
             <div key={j} className="clue-card rounded-2xl border-2 border-dashed border-stone-400 bg-white p-4 flex flex-col items-center text-center shadow">
-              <div className="text-sm uppercase tracking-[0.18em] font-bold text-suitred">{both('topSecret', { n: j + 4 })}</div>
-              <div className="font-display font-black text-2xl mt-1 leading-tight">
-                {tr('giveDealer', { n: j + 1 }, 'en')}
-                <span className="block text-lg opacity-70">{tr('giveDealer', { n: j + 1 }, 'fr')}</span>
-              </div>
-              <Both
-                className="mt-1 text-ink/75 text-sm space-y-0.5"
-                en={tr('dealerReminder', { prompt: stationPrompt(config, j + 3, 'en') }, 'en')}
-                fr={tr('dealerReminder', { prompt: stationPrompt(config, j + 3, 'fr') }, 'fr')}
-              />
-              {config.dealerMode === 'personal' && (
-                <Both className="mt-2 text-ink text-sm font-bold space-y-0.5" en={tr('dealerHowTo', null, 'en')} fr={tr('dealerHowTo', null, 'fr')} />
+              <div className="text-base uppercase tracking-[0.18em] font-bold text-suitred">{tr('topSecret', { n: j + 4 })}</div>
+              <div className="font-display font-black text-3xl mt-1 leading-tight">{tr('giveDealer', { n: j + 1 })}</div>
+              <p className="mt-2 text-ink/80 text-lg leading-snug">
+                <Rich text={tr('dealerReminder', { prompt: stationPrompt(config, j + 3) })} />
+              </p>
+              {personal && (
+                <p className="mt-2 text-ink text-base font-bold">
+                  <Rich text={tr('dealerHowTo')} />
+                </p>
               )}
-              <div className="mt-3 text-xs uppercase tracking-[0.18em] text-ink/75">{config.dealerMode === 'personal' ? both('dealerOwnPin') : both('yourPin')}</div>
-              <div className="font-sans font-black text-6xl tracking-[0.15em] tabular-nums">{config.pins[j]}</div>
-              <Both
-                className="mt-2 text-xs text-ink/75 space-y-0.5"
-                en={tr(config.dealerMode === 'personal' ? 'keepPinSecret' : 'whisper', null, 'en')}
-                fr={tr(config.dealerMode === 'personal' ? 'keepPinSecret' : 'whisper', null, 'fr')}
-              />
+              <div className="mt-4 text-sm uppercase tracking-[0.18em] text-ink/75">{personal ? tr('dealerOwnPin') : tr('yourPin')}</div>
+              <div className="font-sans font-black text-7xl tracking-[0.12em] tabular-nums">{config.pins[j]}</div>
+              <p className="mt-2 text-base text-ink/80">
+                <Rich text={tr(personal ? 'keepPinSecret' : 'whisper')} />
+              </p>
             </div>
           ))}
           <div className="clue-card rounded-2xl border-2 border-dashed border-stone-400 bg-white p-4 flex flex-col items-center text-center shadow">
-            <div className="text-sm uppercase tracking-[0.18em] font-bold text-felt-700">{both('startHere')}</div>
-            <div className="font-display font-black text-2xl mt-1 leading-tight">
-              {tr('joinRun', null, 'en')}
-              <span className="block text-lg opacity-70">{tr('joinRun', null, 'fr')}</span>
-            </div>
+            <div className="text-sm uppercase tracking-[0.18em] font-bold text-felt-700">{tr('startHere')}</div>
+            <div className="font-display font-black text-2xl mt-1 leading-tight">{tr('joinRun')}</div>
             <QRCodeSVG text={joinUrl} className="w-36 h-36 mt-3" />
             <p className="mt-2 text-xs text-ink/75 break-all">{joinUrl}</p>
-            <Both className="mt-1 text-xs text-ink/75 space-y-0.5" en={tr('keepOpen', null, 'en')} fr={tr('keepOpen', null, 'fr')} />
+            <p className="mt-1 text-xs text-ink/75">
+              <Rich text={tr('keepOpen')} />
+            </p>
           </div>
         </div>
       </div>
@@ -4026,23 +2960,13 @@ function PrintView({ config, onClose }) {
  * ===================================================================== */
 
 export default function App() {
-  const [lang, setLangState] = useState(() => {
-    const saved = store.get(KEY_LANG);
-    return saved === 'fr' || saved === 'en' ? saved : detectLang();
-  });
-  setLang(lang); // every component below renders in this language
-  const changeLang = useCallback((l) => {
-    setLangState(l);
-    store.set(KEY_LANG, l);
-  }, []);
   useEffect(() => {
     try {
-      document.documentElement.lang = lang;
-      document.title = tr('appTitle', null, lang);
+      document.title = tr('appTitle');
     } catch {
       /* ignore */
     }
-  }, [lang]);
+  }, []);
   const [config, setConfigState] = useState(loadConfig);
   const [player, setPlayerState] = useState(loadPlayer);
   const configRef = useRef(config);
@@ -4279,8 +3203,6 @@ export default function App() {
             install={install}
             onInstall={openInstall}
             onRestore={restoreFrom}
-            lang={lang}
-            onLang={changeLang}
             onDealer={() => setModal('dealer')}
           />
           {hostGear}
@@ -4411,8 +3333,6 @@ export default function App() {
         onRestore={restoreFrom}
         install={install}
         onInstall={openInstall}
-        lang={lang}
-        onLang={changeLang}
         onDealer={() => setModal('dealer')}
         onLeave={() => {
           setPlayer(null);

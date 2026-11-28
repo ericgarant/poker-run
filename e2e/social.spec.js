@@ -47,7 +47,7 @@ test('two trades with two different partners; a repeat partner is refused', asyn
   const B = await player(browser, testInfo, 'Bobby');
   const C = await player(browser, testInfo, 'Chloé');
   await trade(A.p, 'Alice', B.p, 'Bobby', 1, 1);
-  await expect(A.p.getByTestId('trade-badge')).toHaveText('1 trade left');
+  await expect(A.p.getByTestId('trade-badge')).toHaveText('1 échange restant');
 
   // Alice can't trade with Bobby again
   await A.p.getByTestId('trade-btn').click();
@@ -60,8 +60,8 @@ test('two trades with two different partners; a repeat partner is refused', asyn
   await A.p.keyboard.press('Escape');
 
   await trade(A.p, 'Alice', C.p, 'Chloé', 2, 2);
-  await expect(A.p.getByTestId('trade-btn')).toContainText('All Trades Used ✓');
-  await expect(C.p.getByTestId('trade-badge')).toHaveText('1 trade left');
+  await expect(A.p.getByTestId('trade-btn')).toContainText('Échanges utilisés');
+  await expect(C.p.getByTestId('trade-badge')).toHaveText('1 échange restant');
   for (const x of [A, B, C]) await x.ctx.close();
 });
 
@@ -82,7 +82,7 @@ test('typing a previous partner blocks the trade with a friendly message', async
   await A.p.getByTestId('offer-input').fill(offer);
   if (await A.p.getByTestId('accept-next').isEnabled()) {
     await A.p.getByTestId('accept-next').click();
-    await expect(A.p.getByTestId('trade-modal')).toContainText('already traded with');
+    await expect(A.p.getByTestId('trade-modal')).toContainText('déjà échangé avec');
   }
   await A.ctx.close();
   await B.ctx.close();
@@ -103,7 +103,7 @@ test('Meet & Greet: 3 hellos earn a Joker that swaps one card', async ({ browser
   await L.p.getByTestId('hello-name').fill('Max');
   await L.p.getByTestId('hello-code').fill('ZZZZ');
   await L.p.getByTestId('hello-add').click();
-  await expect(L.p.getByTestId('hello-modal')).toContainText('doesn’t match');
+  await expect(L.p.getByTestId('hello-modal')).toContainText('ne correspond pas');
   for (const n of names) {
     await L.p.getByTestId('hello-name').fill(n);
     await L.p.getByTestId('hello-code').fill(codes[n]);

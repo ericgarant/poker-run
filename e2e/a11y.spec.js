@@ -82,7 +82,7 @@ test('wrong dealer PIN gets a PIN-specific message; toasts sit at the bottom', a
   await page.getByTestId('station-tile-4').click();
   await page.getByTestId('code-input').fill('0001');
   await page.getByTestId('unlock-submit').click();
-  await expect(page.getByTestId('unlock-msg')).toContainText('Ask the Secret Dealer again');
+  await expect(page.getByTestId('unlock-msg')).toContainText('Redemandez-le au croupier secret');
   await page.keyboard.press('Escape');
   await unlock(page, 'SNACKS');
   const toast = page.getByTestId('toast');
@@ -97,7 +97,7 @@ test('closing a sheet with X leaves no dead Back presses', async ({ page }) => {
   for (let i = 0; i < 3; i++) {
     await page.getByTestId('rankings-btn').click();
     await expect(page.getByTestId('rankings-modal')).toBeVisible();
-    await page.getByTestId('rankings-modal').getByRole('button', { name: 'Close' }).click();
+    await page.getByTestId('rankings-modal').getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect(page.getByTestId('rankings-modal')).toHaveCount(0);
   }
   await page.waitForTimeout(500);
@@ -113,14 +113,17 @@ test('closing a sheet with X leaves no dead Back presses', async ({ page }) => {
   expect(await page.evaluate(() => history.length)).toBeGreaterThanOrEqual(len0);
 });
 
-test('host panel in French keeps the default clues bilingual after Print', async ({ page }) => {
+test('printed clue cards are in French only', async ({ page }) => {
   await page.goto('/');
-  await page.getByTestId('lang-fr').click();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  await expect(page.getByTestId('join-btn')).toContainText('Rejoindre la partie');
+  await expect(page.getByTestId('lang-fr')).toHaveCount(0);
   await page.getByTestId('host-gear').click();
   await page.getByTestId('host-pin').fill('0000');
   await page.getByTestId('host-enter').click();
   await page.getByTestId('print-clues').click();
   const sheet = page.getByTestId('print-view');
-  await expect(sheet).toContainText('Check the snack bowl');
   await expect(sheet).toContainText('bol de collations');
+  await expect(sheet).not.toContainText('Check the snack bowl');
+  await expect(sheet).not.toContainText('Secret word');
 });
