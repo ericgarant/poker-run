@@ -101,9 +101,9 @@ describe('partial hands', () => {
     expect(describeHand(['QS', null, 'QD']).title).toBe('Pair of Queens');
     expect(describeHand(h('KS KD 7C 7H')).title).toBe('Two Pair, Kings and 7s');
     expect(describeHand(h('8S 8D 8C')).title).toBe('Three of a Kind, 8s');
-    expect(describeHand(h('2H 9H JH KH')).title).toBe('4-Card Flush Draw');
-    expect(describeHand(h('5S 6D 7C 8H')).title).toBe('Open-Ended Straight Draw');
-    expect(describeHand(h('2H 9H JH')).title).toBe('3-Card Flush Draw');
+    expect(describeHand(h('2H 9H JH KH')).title).toBe('Almost a Flush (4 cards)');
+    expect(describeHand(h('5S 6D 7C 8H')).title).toBe('Almost a Straight (2 ways)');
+    expect(describeHand(h('2H 9H JH')).title).toBe('3 cards of one suit');
     expect(describeHand(h('QS 4D')).title).toBe('Queen High');
   });
 });
@@ -206,40 +206,41 @@ describe('français', () => {
   const fr = (x) => evaluate5(h(x), 'fr').title;
   it('names every hand in French', () => {
     expect(fr('AS KS QS JS TS')).toBe('Quinte flush royale');
-    expect(fr('9H 8H 7H 6H 5H')).toBe('Quinte flush, hauteur 9');
+    expect(fr('9H 8H 7H 6H 5H')).toBe('Quinte flush au 9');
     expect(fr('7C 7D 7H 7S KD')).toBe('Carré de 7');
-    expect(fr('JS JH JD 4C 4S')).toBe('Full aux Valets par les 4');
-    expect(fr('AD JD 8D 6D 2D')).toBe('Couleur, hauteur As');
-    expect(fr('TC 9D 8S 7H 6C')).toBe('Quinte, hauteur 10');
-    expect(fr('AS AH AD KC 3S')).toBe('Brelan d’As');
-    expect(fr('KH KC 7D 7S 2H')).toBe('Double paire, Rois et 7');
-    expect(fr('QS QD 9C 5H 3D')).toBe('Paire de Dames');
-    expect(fr('AH JC 8D 5S 2C')).toBe('Hauteur As');
+    expect(fr('JS JH JD 4C 4S')).toBe('Full aux valets par les 4');
+    expect(fr('AD JD 8D 6D 2D')).toBe('Couleur à l’as');
+    expect(fr('TC 9D 8S 7H 6C')).toBe('Quinte au 10');
+    expect(fr('AS AH AD KC 3S')).toBe('Brelan d’as');
+    expect(fr('KH KC 7D 7S 2H')).toBe('Double paire, rois et 7');
+    expect(fr('QS QD 9C 5H 3D')).toBe('Paire de dames');
+    expect(fr('AH JC 8D 5S 2C')).toBe('Carte haute\u202F: as');
     expect(evaluate5(h('AS KS QS JS TS'), 'fr').category).toBe('Quinte flush royale');
     // score never depends on language
     expect(evaluate5(h('JS JH JD 4C 4S'), 'fr').score).toBe(evaluate5(h('JS JH JD 4C 4S'), 'en').score);
   });
   it('labels partial hands and cards in French', () => {
     expect(describeHand([], 'fr').title).toBe('Aucune carte');
-    expect(describeHand(h('2H 9H JH KH'), 'fr').title).toBe('Tirage couleur (4 cartes)');
-    expect(describeHand(h('5S 6D 7C 8H'), 'fr').title).toBe('Tirage quinte ouvert');
-    expect(describeHand(['QS', null, 'QD'], 'fr').title).toBe('Paire de Dames');
-    expect(cardName('QH', 'fr')).toBe('Dame de Cœur');
-    expect(cardName('AS', 'fr')).toBe('As de Pique');
+    expect(describeHand(h('2H 9H JH KH'), 'fr').title).toBe('Presque une couleur (4 cartes)');
+    expect(describeHand(h('5S 6D 7C 8H'), 'fr').title).toBe('Presque une quinte (2 façons)');
+    expect(describeHand(['QS', null, 'QD'], 'fr').title).toBe('Paire de dames');
+    expect(cardName('QH', 'fr')).toBe('Dame de cœur');
+    expect(cardName('AS', 'fr')).toBe('As de pique');
     expect(cardName('TD', 'en')).toBe('10 of Diamonds');
   });
   it('has a French string for every key, with the same placeholders', () => {
     const ph = (x) => (x.match(/\{\w+\}|\[\[\w+\]\]/g) || []).sort().join(',');
     for (const [key, [en, frStr]] of Object.entries(_STRINGS)) {
-      if (key === 'tradeCodeNote') continue; // French-only note
       expect(frStr, key).toBeTruthy();
       expect(ph(frStr), key).toBe(ph(en));
     }
     expect(tr('cardsCount', { n: 2 }, 'fr')).toBe('2 / 5 cartes');
     expect(tr('cardsCount', { n: 2 }, 'en')).toBe('2 / 5 cards');
+    // French typography: narrow no-break space before ? ! : and inside « »
+    expect(tr('foundCode', { code: 'X' }, 'fr')).toBe('Code trouvé\u202F: X 👍');
   });
   it('shows default prompts in the reader’s language but keeps custom ones as typed', () => {
-    expect(stationPrompt(DEFAULT_CONFIG, 3, 'fr')).toContain('Croupier secret');
+    expect(stationPrompt(DEFAULT_CONFIG, 3, 'fr')).toContain('croupier secret');
     expect(stationPrompt(DEFAULT_CONFIG, 3, 'en')).toContain('Secret Dealer');
     const custom = { ...DEFAULT_CONFIG, prompts: [...DEFAULT_CONFIG.prompts.slice(0, 3), 'Chante une chanson', DEFAULT_CONFIG.prompts[4]] };
     expect(stationPrompt(custom, 3, 'en')).toBe('Chante une chanson');
