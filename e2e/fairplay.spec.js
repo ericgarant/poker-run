@@ -146,6 +146,7 @@ test('host check verifies genuine hands, flags edited ones, matches trades and r
   const codeB = await handCode(B.p);
   await expect(A.p.getByTestId('showdown-btn')).toBeVisible();
   await A.p.getByTestId('showdown-btn').click();
+  await A.p.getByTestId('toggle-proof').click(); // the host QR sits behind a button
   await expect(A.p.getByTestId('hand-proof')).toBeVisible();
 
   // a cheater: edits their saved hand to hold cards they never drew
