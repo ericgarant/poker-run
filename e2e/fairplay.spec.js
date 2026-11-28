@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dealerCode, settleDeal } from './helpers.js';
+import { dealerCode, openTrade, settleDeal } from './helpers.js';
 
 async function join(page, name) {
   await page.goto('/');
@@ -52,7 +52,7 @@ test('dealer codes are personal (when the host turns them on): master PIN and ot
   await ctx2.close();
 });
 
-test('trade shows a hand preview, QR codes and matching receipts', async ({ browser }, testInfo) => {
+test('open trade: both phones see both cards, nothing moves until A accepts; a refusal changes nothing', async ({ browser }, testInfo) => {
   const ctxA = await browser.newContext({ ...testInfo.project.use });
   const ctxB = await browser.newContext({ ...testInfo.project.use });
   const a = await ctxA.newPage();
@@ -63,35 +63,59 @@ test('trade shows a hand preview, QR codes and matching receipts', async ({ brow
     await unlock(p, 'SNACKS');
     await unlock(p, 'PHOTOS');
   }
+  const slots = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('pokerrun.player.v1')).slots);
+  const a0 = await slots(a);
+  const b0 = await slots(b);
+
   await a.getByTestId('trade-btn').click();
   await a.getByTestId('offer-btn').click();
   await a.getByTestId('offer-pick-1').click();
   await expect(a.getByTestId('trade-preview')).toContainText('Sans cette carte');
   await a.getByTestId('create-offer').click();
-  await expect(a.locator('[data-testid="trade-modal"] svg[aria-label="QR code"]')).toHaveCount(1);
-  const offer = await a.getByTestId('offer-code').textContent();
+  await expect(a.getByTestId('offer-qr')).toBeVisible();
+  const offer = (await a.getByTestId('offer-code').textContent()).replace(/\s/g, '');
 
   await b.getByTestId('trade-btn').click();
-  await b.getByTestId('accept-btn').click();
-  await expect(b.getByTestId('scan-offer')).toBeVisible();
   await b.getByTestId('type-offer').click();
-  await b.getByTestId('offer-partner').fill('Alice');
+  await b.getByTestId('offer-name').fill('Alice');
   await b.getByTestId('offer-input').fill(offer);
-  await b.getByTestId('accept-next').click();
-  await b.getByTestId('accept-pick-2').click();
+  await b.getByTestId('offer-submit').click();
+  // B sees exactly what is offered before choosing
+  await expect(b.getByTestId('incoming-card')).toHaveAttribute('data-card', a0[0]);
+  await b.getByTestId('answer-pick-2').click();
   await expect(b.getByTestId('trade-preview')).toContainText('Si vous faites cet échange');
-  await expect(b.getByTestId('preview-verdict')).toBeVisible();
-  await b.getByTestId('confirm-swap').click();
-  const ret = await b.getByTestId('return-code').textContent();
-  const receiptB = await b.getByTestId('trade-receipt').textContent();
+  await b.getByTestId('answer-send').click();
+  await expect(b.getByTestId('answer-qr')).toBeVisible();
+  const answer = (await b.getByTestId('answer-code').textContent()).replace(/\s/g, '');
+  expect(await slots(b)).toEqual(b0); // B's phone hasn't moved anything
 
-  await a.getByTestId('type-return').click();
+  await a.getByTestId('type-answer').click();
+  await a.getByTestId('answer-name').fill('Bobby');
+  await a.getByTestId('answer-input').fill(answer);
+  await a.getByTestId('answer-submit').click();
+  await expect(a.getByTestId('trade-decide')).toBeVisible();
+  await expect(a.getByTestId('trade-preview')).toBeVisible();
+  expect(await slots(a)).toEqual(a0); // nor A's
+  // A refuses: nothing changes on either phone, and A's offer stays open
+  await a.getByTestId('trade-decline').click();
+  await expect(a.getByTestId('trade-offering')).toBeVisible();
+  expect(await slots(a)).toEqual(a0);
+  await b.getByTestId('cancel-answer').click();
+  await b.getByTestId('cancel-answer').click();
+  expect(await slots(b)).toEqual(b0);
+  expect((await b.evaluate(() => JSON.parse(localStorage.getItem('pokerrun.player.v1')).trades)).length).toBe(0);
 
-  await a.getByTestId('return-partner').fill('Bobby');
-  await a.getByTestId('return-input').fill(ret);
-  await a.getByTestId('complete-swap').click();
-  await expect(a.getByTestId('trade-receipt')).toBeVisible();
-  expect(await a.getByTestId('trade-receipt').textContent()).toBe(receiptB);
+  // a wrong confirmation is refused
+  await b.getByTestId('type-offer').click();
+  await b.getByTestId('offer-name').fill('Alice');
+  await b.getByTestId('offer-input').fill(offer);
+  await b.getByTestId('offer-submit').click();
+  await b.getByTestId('answer-pick-2').click();
+  await b.getByTestId('answer-send').click();
+  await b.getByTestId('type-confirm').click();
+  await b.getByTestId('confirm-input').fill('0000');
+  await b.getByTestId('confirm-submit').click();
+  await expect(b.getByTestId('trade-error')).toContainText('ne correspond pas');
   await ctxA.close();
   await ctxB.close();
 });
@@ -109,26 +133,7 @@ test('host check verifies genuine hands, flags edited ones, matches trades and r
     for (const c of ['SNACKS', 'PHOTOS', 'COUCH']) await unlock(p, c);
   }
   // trade A slot 1 <-> B slot 1
-  await A.p.getByTestId('trade-btn').click();
-  await A.p.getByTestId('offer-btn').click();
-  await A.p.getByTestId('offer-pick-1').click();
-  await A.p.getByTestId('create-offer').click();
-  const offer = await A.p.getByTestId('offer-code').textContent();
-  await B.p.getByTestId('trade-btn').click();
-  await B.p.getByTestId('accept-btn').click();
-  await B.p.getByTestId('type-offer').click();
-  await B.p.getByTestId('offer-partner').fill('Alice');
-  await B.p.getByTestId('offer-input').fill(offer);
-  await B.p.getByTestId('accept-next').click();
-  await B.p.getByTestId('accept-pick-1').click();
-  await B.p.getByTestId('confirm-swap').click();
-  const ret = await B.p.getByTestId('return-code').textContent();
-  await B.p.getByTestId('trade-done').click();
-  await A.p.getByTestId('type-return').click();
-  await A.p.getByTestId('return-partner').fill('Bobby');
-  await A.p.getByTestId('return-input').fill(ret);
-  await A.p.getByTestId('complete-swap').click();
-  await A.p.getByTestId('trade-close').click();
+  await openTrade(A.p, 'Alice', B.p, 'Bobby', 1, 1);
 
   // their hand codes (what the showdown QR carries)
   const handCode = async (p) => {
@@ -211,7 +216,6 @@ test('Back closes the scanner on top of the trade sheet, not both', async ({ pag
   await unlock(page, 'SNACKS');
   await unlock(page, 'PHOTOS');
   await page.getByTestId('trade-btn').click();
-  await page.getByTestId('accept-btn').click();
   await page.getByTestId('scan-offer').click();
   await expect(page.getByTestId('trade-scanner')).toBeVisible();
   await page.goBack();

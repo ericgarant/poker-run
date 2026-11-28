@@ -396,6 +396,45 @@ export function parseReturnCode(input, offeredCard) {
   return p.card;
 }
 
+/* ---------- Open trades (rules 2): offer → answer → confirm ----------
+ * 1. A offers card X: code = X's number (01–52) + a check digit.
+ * 2. B sees X and answers with card Y: code bound to X. Nothing has moved yet.
+ * 3. A sees Y and accepts (A's phone swaps) and shows a 4-digit confirmation; B enters it (B's phone swaps).
+ * Codes are digits only, so they work the same on every phone. */
+
+/** Version stamp added to trade and hello QR codes (older apps didn't send one). */
+export const CODE_VERSION = 'v2';
+const DECK_ORDER = fullDeck();
+function cardNumber(card) {
+  return String(DECK_ORDER.indexOf(card) + 1).padStart(2, '0');
+}
+/** Offer codes: card number + 1 check digit (3 digits). Answers: card number + 2 digits bound to the offer (4 digits). */
+function tradeCheck(kind, card, bind) {
+  const h = cyrb128(`${kind.toUpperCase()}|${card}|${bind}`)[1];
+  return kind === 'answer' ? String(h % 100).padStart(2, '0') : String(h % 10);
+}
+export function tradeCode(kind, card, bind = '') {
+  return cardNumber(card) + tradeCheck(kind, card, bind);
+}
+export function parseTradeCode(kind, input, bind = '') {
+  const s = String(input || '').replace(/\D/g, '');
+  if (s.length !== (kind === 'answer' ? 4 : 3)) return null;
+  const card = DECK_ORDER[Number(s.slice(0, 2)) - 1];
+  if (!card) return null;
+  return tradeCheck(kind, card, bind) === s.slice(2) ? card : null;
+}
+export function confirmCode(offered, answered) {
+  return String(cyrb128(`CONFIRM|${offered}|${answered}`)[2] % 10000).padStart(4, '0');
+}
+/** A code from an older version of the app (card letters, e.g. "KS-7"). */
+export function isLegacyTradeCode(input) {
+  return /^[2-9TJQKA][SHDC][-\s]?\d$/i.test(String(input || '').trim());
+}
+/** "074" → "07 4", "0731" → "07 31": the card number, then the check. */
+export function formatTradeCode(code) {
+  return code && code.length >= 3 ? `${code.slice(0, 2)} ${code.slice(2)}` : code || '';
+}
+
 /* ---------- Base64url helpers (UTF-8 safe) ---------- */
 
 function bytesToB64u(bytes) {
@@ -518,7 +557,15 @@ export function tradeReceipt(offeredCard, returnedCard) {
   return cyrb128(`RECEIPT|${offeredCard}|${returnedCard}`)[0].toString(36).toUpperCase().padStart(4, '0').slice(-4);
 }
 
-const QR_PREFIX = { offer: 'POKERRUN-OFFER:', return: 'POKERRUN-RETURN:', player: 'POKERRUN-PLAYER:', hand: 'POKERRUN-HAND:', hello: 'POKERRUN-HELLO:' };
+const QR_PREFIX = {
+  offer: 'POKERRUN-OFFER:',
+  answer: 'POKERRUN-ANSWER:',
+  confirm: 'POKERRUN-CONFIRM:',
+  return: 'POKERRUN-RETURN:', // older versions only: recognised so we can say "update the app"
+  player: 'POKERRUN-PLAYER:',
+  hand: 'POKERRUN-HAND:',
+  hello: 'POKERRUN-HELLO:',
+};
 export function qrPayload(kind, value) {
   return QR_PREFIX[kind] + value;
 }
@@ -542,7 +589,10 @@ export function readQr(kind, text) {
   const t = String(text || '').trim();
   if (t.startsWith(QR_PREFIX[kind])) return t.slice(QR_PREFIX[kind].length);
   if (kind === 'hand' && /^PR1-/i.test(t)) return t;
-  if ((kind === 'offer' || kind === 'return') && /^[0-9A-Z]{2,3}[-\s]?\d$/i.test(t)) return t;
+  if (kind === 'offer' && /^\d{2}[-\s]?\d$/.test(t)) return t;
+  if (kind === 'answer' && /^\d{2}[-\s]?\d{2}$/.test(t)) return t;
+  if (kind === 'confirm' && /^\d{4}$/.test(t)) return t;
+  if ((kind === 'offer' || kind === 'return') && isLegacyTradeCode(t)) return t;
   return null;
 }
 
@@ -563,6 +613,8 @@ export function normalizePlayer(p) {
     out.trade = t.offer ? { offer: t.offer } : t.used && t.role === 'B' && t.returnCode && !t.bDone ? { pending: { returnCode: t.returnCode, receipt: t.receipt, gave: t.gave, got: t.got, slot: t.slot, partner: '' } } : {};
   }
   if (!out.trade || typeof out.trade !== 'object') out.trade = {};
+  // An old-protocol "pending" (B had already swapped and only had to show a return code): nothing left to do.
+  if (out.trade.pending && out.trade.pending.returnCode) out.trade = {};
   return out;
 }
 
@@ -600,6 +652,16 @@ export function verifyHand(p0, salt = DEFAULT_SALT, tradeLimit = 2) {
   if ((p.rules || 1) >= 2 && (p.burned || []).length !== slots.length) problems.push('burn');
   if ((p.rules || 1) < 2 && (p.burned || []).length) problems.push('burn');
   return { ok: problems.length === 0, problems: [...new Set(problems)] };
+}
+
+/** Joker: throw away the card in `slot` and draw the next card of your own deck (once). */
+export function jokerSwap(player, slot, salt = DEFAULT_SALT) {
+  const card = player.slots[slot];
+  if (!card || (player.discarded || []).length) return null;
+  const tmp = { ...player, slots: player.slots.map((c, i) => (i === slot ? null : c)), discarded: [...(player.discarded || []), card] };
+  const { card: fresh, deckPos } = drawNext(tmp, salt);
+  if (!fresh) return null;
+  return { ...player, slots: player.slots.map((c, i) => (i === slot ? fresh : c)), deckPos, discarded: [...(player.discarded || []), card], joker: { swapped: card, got: fresh } };
 }
 
 /* ---------- Backup / restore save string ---------- */

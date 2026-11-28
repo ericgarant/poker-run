@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { settleDeal } from './helpers.js';
+import { openTrade, settleDeal } from './helpers.js';
 
 async function join(page, name) {
   await page.goto('/');
@@ -22,26 +22,7 @@ async function player(browser, testInfo, name, codes = ['SNACKS', 'PHOTOS', 'COU
 }
 /** A offers slot `slotA`, B gives back slot `slotB`; typed codes and names. */
 async function trade(A, aName, B, bName, slotA = 1, slotB = 1) {
-  await A.getByTestId('trade-btn').click();
-  await A.getByTestId('offer-btn').click();
-  await A.getByTestId(`offer-pick-${slotA}`).click();
-  await A.getByTestId('create-offer').click();
-  const offer = await A.getByTestId('offer-code').textContent();
-  await B.getByTestId('trade-btn').click();
-  await B.getByTestId('accept-btn').click();
-  await B.getByTestId('type-offer').click();
-  await B.getByTestId('offer-partner').fill(aName);
-  await B.getByTestId('offer-input').fill(offer);
-  await B.getByTestId('accept-next').click();
-  await B.getByTestId(`accept-pick-${slotB}`).click();
-  await B.getByTestId('confirm-swap').click();
-  const ret = await B.getByTestId('return-code').textContent();
-  await B.getByTestId('trade-done').click();
-  await A.getByTestId('type-return').click();
-  await A.getByTestId('return-partner').fill(bName);
-  await A.getByTestId('return-input').fill(ret);
-  await A.getByTestId('complete-swap').click();
-  await A.getByTestId('trade-close').click();
+  return openTrade(A, aName, B, bName, slotA, slotB);
 }
 
 test('two trades with two different partners; a repeat partner is refused', async ({ browser }, testInfo) => {
@@ -54,11 +35,11 @@ test('two trades with two different partners; a repeat partner is refused', asyn
   // Alice can't trade with Bobby again
   await A.p.getByTestId('trade-btn').click();
   await expect(A.p.getByTestId('trade-history')).toContainText('Bobby');
-  await A.p.getByTestId('accept-btn').click();
   await A.p.getByTestId('type-offer').click();
-  await A.p.getByTestId('offer-partner').fill('bobby');
-  await A.p.getByTestId('offer-input').fill('AS-0');
-  await A.p.getByTestId('offer-input').fill('');
+  await A.p.getByTestId('offer-name').fill('bobby');
+  await A.p.getByTestId('offer-input').fill('123');
+  await A.p.getByTestId('offer-submit').click();
+  await expect(A.p.getByTestId('trade-error')).toContainText('déjà échangé avec');
   await A.p.keyboard.press('Escape');
 
   await trade(A.p, 'Alice', C.p, 'Chloé', 2, 2);
@@ -76,16 +57,13 @@ test('typing a previous partner blocks the trade with a friendly message', async
   await B.p.getByTestId('offer-btn').click();
   await B.p.getByTestId('offer-pick-2').click();
   await B.p.getByTestId('create-offer').click();
-  const offer = await B.p.getByTestId('offer-code').textContent();
+  const offer = (await B.p.getByTestId('offer-code').textContent()).replace(/\s/g, '');
   await A.p.getByTestId('trade-btn').click();
-  await A.p.getByTestId('accept-btn').click();
   await A.p.getByTestId('type-offer').click();
-  await A.p.getByTestId('offer-partner').fill('BOBBY');
+  await A.p.getByTestId('offer-name').fill('BOBBY');
   await A.p.getByTestId('offer-input').fill(offer);
-  if (await A.p.getByTestId('accept-next').isEnabled()) {
-    await A.p.getByTestId('accept-next').click();
-    await expect(A.p.getByTestId('trade-modal')).toContainText('déjà échangé avec');
-  }
+  await A.p.getByTestId('offer-submit').click();
+  await expect(A.p.getByTestId('trade-error')).toContainText('déjà échangé avec');
   await A.ctx.close();
   await B.ctx.close();
 });

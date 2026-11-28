@@ -55,3 +55,53 @@ export async function settleDeal(page, pick = 0) {
   await sheet.waitFor({ state: 'detached', timeout: 6000 });
   return station;
 }
+
+/**
+ * An open trade between two phones, with typed codes and names (the QR codes carry the same data):
+ * A offers its card in slot `slotA`; B answers with slot `slotB`; A sees both cards and accepts;
+ * B enters A's confirmation. Returns the codes and both receipts.
+ */
+export async function openTrade(A, aName, B, bName, slotA = 1, slotB = 1, { accept = true } = {}) {
+  await A.getByTestId('trade-btn').click();
+  await A.getByTestId('offer-btn').click();
+  await A.getByTestId(`offer-pick-${slotA}`).click();
+  await A.getByTestId('create-offer').click();
+  const offer = (await A.getByTestId('offer-code').textContent()).replace(/\s/g, '');
+
+  await B.getByTestId('trade-btn').click();
+  await B.getByTestId('type-offer').click();
+  await B.getByTestId('offer-name').fill(aName);
+  await B.getByTestId('offer-input').fill(offer);
+  await B.getByTestId('offer-submit').click();
+  await B.getByTestId(`answer-pick-${slotB}`).click();
+  await B.getByTestId('answer-send').click();
+  const answer = (await B.getByTestId('answer-code').textContent()).replace(/\s/g, '');
+
+  await A.getByTestId('type-answer').click();
+  await A.getByTestId('answer-name').fill(bName);
+  await A.getByTestId('answer-input').fill(answer);
+  await A.getByTestId('answer-submit').click();
+  await A.getByTestId('trade-decide').waitFor();
+  if (!accept) {
+    await A.getByTestId('trade-decline').click();
+    return { offer, answer };
+  }
+  await A.getByTestId('trade-accept').click();
+  const confirm = (await A.getByTestId('confirm-code-show').textContent()).replace(/\s/g, '');
+  const receiptA = await A.getByTestId('trade-receipt').textContent();
+
+  await B.getByTestId('type-confirm').click();
+  await B.getByTestId('confirm-input').fill(confirm);
+  await B.getByTestId('confirm-submit').click();
+  await B.getByTestId('trade-done').waitFor();
+  const receiptB = await B.getByTestId('trade-receipt').textContent();
+  await B.getByTestId('trade-close').click();
+  await A.getByTestId('trade-confirm-done').click();
+  return { offer, answer, confirm, receiptA, receiptB };
+}
+
+/** Mirrors helloCode() in src/game.js (a player's Meet & Greet code). */
+export function helloCodeOf(name, salt = 'FAMILY-POKER-2026') {
+  const n0 = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ').normalize('NFD').replace(/[̀-ͯ]/g, '');
+  return cyrb128(`HELLO|${n0}|${salt}`)[2].toString(36).toUpperCase().padStart(4, '0').slice(-4);
+}

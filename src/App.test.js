@@ -41,6 +41,11 @@ import {
   dealTwo,
   keepFromDeal,
   RULES_VERSION,
+  tradeCode,
+  parseTradeCode,
+  confirmCode,
+  isLegacyTradeCode,
+  jokerSwap,
 } from './App.jsx';
 
 const h = (s) => s.split(' ');
@@ -359,7 +364,7 @@ describe('social: multiple trades, Meet & Greet joker', () => {
     expect(verifyHand(d.player).ok).toBe(true);
     const old = normalizePlayer({ ...dealt('Old'), trade: { used: true, role: 'B', gave: 'AS', got: 'KD', returnCode: 'AS3', receipt: 'X' } });
     expect(old.trades).toHaveLength(1);
-    expect(old.trade.pending.returnCode).toBe('AS3');
+    expect(old.trade).toEqual({}); // the old-protocol return step is dropped: the swap was already recorded
     expect(unpackParts(packParts('QC5', 'Mamie | Rose'))).toEqual(['QC5', 'Mamie | Rose']);
   });
 });
@@ -419,5 +424,40 @@ describe('deal two, keep one (rules 2)', () => {
     }
     expect(verifyHand(p).ok).toBe(true);
     expect(decodeSave(encodeSave(p)).player.rules).toBe(1);
+  });
+});
+
+describe('open trades: offer → answer → confirm', () => {
+  it('uses digit codes that carry the card and bind the answer to the offer', () => {
+    const o = tradeCode('offer', 'KH');
+    expect(o).toMatch(/^\d{3}$/);
+    expect(parseTradeCode('offer', o)).toBe('KH');
+    expect(parseTradeCode('offer', `${o.slice(0, 2)} ${o[2]}`)).toBe('KH');
+    expect(parseTradeCode('offer', o.slice(0, 2) + ((+o[2] + 1) % 10))).toBe(null);
+    const a = tradeCode('answer', '2C', 'KH');
+    expect(a).toMatch(/^\d{4}$/);
+    expect(parseTradeCode('answer', a, 'KH')).toBe('2C');
+    // an answer meant for a different offer is refused (2 check digits: at most a rare clash)
+    const clashes = fullDeck().filter((x) => x !== 'KH' && parseTradeCode('answer', a, x) === '2C').length;
+    expect(clashes).toBeLessThanOrEqual(3);
+    expect(confirmCode('KH', '2C')).toMatch(/^\d{4}$/);
+    expect(confirmCode('KH', '2C')).not.toBe(confirmCode('2C', 'KH'));
+  });
+  it('recognises codes from older versions so the app can say "update"', () => {
+    expect(isLegacyTradeCode('KS-7')).toBe(true);
+    expect(isLegacyTradeCode('074')).toBe(false);
+    expect(parseAnyScan(qrPayload('return', packParts('2C7', 'Mia')))).toMatchObject({ kind: 'return' });
+    expect(parseAnyScan(qrPayload('answer', packParts('1234', 'Mia')))).toMatchObject({ kind: 'answer' });
+    expect(parseAnyScan(qrPayload('confirm', packParts('1234', 'Mia')))).toMatchObject({ kind: 'confirm' });
+  });
+  it('Joker swaps one card for the next of your deck, once', () => {
+    let p = newPlayer('Lou', '🦊');
+    for (let i = 0; i < 5; i++) p = playStation(p, i, 0);
+    p = { ...p, met: ['Max', 'Zoé', 'Noah'].map((n) => ({ n, a: '🙂', c: helloCode(n) })) };
+    const q = jokerSwap(p, 2);
+    expect(q.discarded).toEqual([p.slots[2]]);
+    expect(q.slots[2]).not.toBe(p.slots[2]);
+    expect(verifyHand(q).ok).toBe(true);
+    expect(jokerSwap(q, 1)).toBe(null);
   });
 });

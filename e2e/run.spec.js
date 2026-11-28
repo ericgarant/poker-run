@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dealerCode, settleDeal } from './helpers.js';
+import { dealerCode, openTrade, settleDeal } from './helpers.js';
 
 async function join(page, name, path = '/') {
   await page.goto(path);
@@ -107,34 +107,13 @@ test('two-phone trade handshake', async ({ browser }, testInfo) => {
   }
   const a1 = await cardOf(a, 1);
   const b2 = await cardOf(b, 2);
-
-  await a.getByTestId('trade-btn').click();
-  await a.getByTestId('offer-btn').click();
-  await a.getByTestId('offer-pick-1').click();
-  await a.getByTestId('create-offer').click();
-  const offer = await a.getByTestId('offer-code').textContent();
-  expect(offer).toMatch(/^[2-9TJQKA][SHDC]-\d$/);
-
-  await b.getByTestId('trade-btn').click();
-  await b.getByTestId('accept-btn').click();
-  await b.getByTestId('type-offer').click();
-  await b.getByTestId('offer-partner').fill('alice');
-  await b.getByTestId('offer-input').fill(offer.toLowerCase());
-  await expect(b.getByTestId('offered-name')).toBeVisible();
-  await b.getByTestId('accept-next').click();
-  await b.getByTestId('accept-pick-2').click();
-  await b.getByTestId('confirm-swap').click();
-  const ret = await b.getByTestId('return-code').textContent();
-  await b.getByTestId('trade-done').click();
-  await expect.poll(() => cardOf(b, 2)).toBe(a1);
-
-  await a.getByTestId('type-return').click();
-
-  await a.getByTestId('return-partner').fill('Bobby');
-  await a.getByTestId('return-input').fill(ret.replace('-', ' '));
-  await a.getByTestId('complete-swap').click();
+  const r = await openTrade(a, 'Alice', b, 'Bobby', 1, 2);
+  expect(r.offer).toMatch(/^\d{3}$/);
+  expect(r.answer).toMatch(/^\d{4}$/);
+  expect(r.confirm).toMatch(/^\d{4}$/);
+  expect(r.receiptA).toBe(r.receiptB);
   await expect.poll(() => cardOf(a, 1)).toBe(b2);
-  await a.getByTestId('trade-close').click();
+  await expect.poll(() => cardOf(b, 2)).toBe(a1);
   // two trades per player by default: one left each
   await expect(a.getByTestId('trade-badge')).toHaveText('1');
   await expect(b.getByTestId('trade-badge')).toHaveText('1');
