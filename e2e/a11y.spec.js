@@ -1,0 +1,92 @@
+import { expect, test } from '@playwright/test';
+
+async function join(page, name = 'Tester') {
+  await page.goto('/');
+  await page.getByTestId('name-input').fill(name);
+  await page.getByTestId('join-btn').click();
+  await expect(page.getByTestId('player-name')).toHaveText(name);
+}
+async function unlock(page, code) {
+  await page.getByTestId('enter-code-btn').click();
+  await page.getByTestId('code-input').fill(code);
+  await page.getByTestId('unlock-submit').click();
+}
+
+test('phone Back button closes a sheet instead of leaving the game', async ({ page }) => {
+  await join(page);
+  await page.getByTestId('enter-code-btn').click();
+  await expect(page.getByTestId('unlock-modal')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('unlock-modal')).toHaveCount(0);
+  await expect(page.getByTestId('player-name')).toBeVisible();
+});
+
+test('header stays stuck while scrolling and the page behind a sheet is locked', async ({ page, browserName }) => {
+  await join(page);
+  await page.evaluate(() => window.scrollTo(0, 400));
+  const top = await page.locator('header').evaluate((h) => h.getBoundingClientRect().top);
+  expect(top).toBeGreaterThanOrEqual(-1);
+  await page.getByTestId('menu-btn').click();
+  const before = await page.evaluate(() => window.scrollY);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden');
+  if (browserName === 'webkit') return; // mobile WebKit has no wheel events in Playwright; the overflow lock above is what iOS honours
+  // A user scroll over the dimmed backdrop must not move the page behind the sheet.
+  await page.mouse.move(50, 60);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before);
+});
+
+test('dialogs take focus, Escape closes them, focus returns', async ({ page }) => {
+  await join(page);
+  await page.getByTestId('rankings-btn').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('rankings-modal')).toBeVisible();
+  expect(await page.evaluate(() => !!document.activeElement.closest('[role="dialog"]'))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('rankings-modal')).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement.getAttribute('data-testid'))).toBe('rankings-btn');
+
+  await page.getByTestId('showdown-btn').click();
+  await expect(page.getByTestId('showdown')).toHaveAttribute('role', 'dialog');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('showdown')).toHaveCount(0);
+});
+
+test('every visible control is at least 44×44 on the main screens', async ({ page }) => {
+  const small = async () => {
+    await page.waitForTimeout(350); // let the sheet's pop-in animation finish
+    return page.evaluate(() =>
+      [...document.querySelectorAll('button, a[href], input, textarea, [role="button"]')]
+        .filter((el) => el.offsetParent !== null && !el.closest('[data-testid="print-view"]'))
+        .map((el) => ({ id: el.getAttribute('data-testid') || el.getAttribute('aria-label') || el.textContent.trim().slice(0, 20), r: el.getBoundingClientRect() }))
+        .filter(({ r }) => r.width > 0 && (r.width < 44 || r.height < 44))
+        .map(({ id, r }) => `${id} ${Math.round(r.width)}×${Math.round(r.height)}`)
+    );
+  };
+  await page.goto('/');
+  expect(await small()).toEqual([]);
+  await page.getByTestId('name-input').fill('Tester');
+  await page.getByTestId('join-btn').click();
+  expect(await small()).toEqual([]);
+  await page.getByTestId('enter-code-btn').click();
+  expect(await small()).toEqual([]);
+  await page.keyboard.press('Escape');
+  await page.getByTestId('menu-btn').click();
+  expect(await small()).toEqual([]);
+});
+
+test('wrong dealer PIN gets a PIN-specific message; toasts sit at the bottom', async ({ page }) => {
+  await join(page);
+  await page.getByTestId('enter-code-btn').click();
+  await page.getByTestId('station-tile-4').click();
+  await page.getByTestId('code-input').fill('0001');
+  await page.getByTestId('unlock-submit').click();
+  await expect(page.getByTestId('unlock-msg')).toContainText('Ask the Secret Dealer again');
+  await page.keyboard.press('Escape');
+  await unlock(page, 'SNACKS');
+  const toast = page.getByTestId('toast');
+  await expect(toast).toBeVisible({ timeout: 3000 });
+  const { y, h } = await toast.evaluate((t) => ({ y: t.getBoundingClientRect().bottom, h: window.innerHeight }));
+  expect(h - y).toBeLessThan(80);
+});

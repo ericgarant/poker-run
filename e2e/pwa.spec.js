@@ -38,7 +38,7 @@ test('install button shows the right instructions per platform', async ({ page, 
   await expect(sheet).toBeVisible();
   if (browserName === 'webkit') await expect(sheet.getByTestId('ios-steps')).toContainText('Add to Home Screen');
   else await expect(sheet.getByTestId('generic-steps')).toContainText('Install app');
-  await expect(sheet).toContainText('Scan Station QR');
+  await expect(sheet).toContainText('Scan a Clue Card');
 });
 
 test('install sheet offers the save code when the player already has cards', async ({ page }) => {

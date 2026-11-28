@@ -13,14 +13,14 @@ test('toggle switches the whole game to French and remembers it', async ({ page 
   await expect(page.getByTestId('tab-tip')).toContainText('Astuce');
 
   await page.getByTestId('enter-code-btn').click();
-  await expect(page.getByTestId('unlock-modal')).toContainText('Débloquer une carte de station');
+  await expect(page.getByTestId('unlock-modal')).toContainText('Débloquer une carte');
   await page.getByTestId('code-input').fill('banane');
   await page.getByTestId('unlock-submit').click();
-  await expect(page.getByTestId('unlock-msg')).toContainText('pas tout à fait');
+  await expect(page.getByTestId('unlock-msg')).toContainText('ce n’est pas ça');
   await page.getByTestId('code-input').fill('snacks');
   await page.getByTestId('unlock-submit').click();
   await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes');
-  await expect(page.getByTestId('best-hand')).toHaveText(/Hauteur /);
+  await expect(page.getByTestId('best-hand')).toHaveText(/Carte haute/);
 
   await page.reload();
   await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes');
@@ -71,7 +71,7 @@ test('printed clue cards carry both languages', async ({ page }) => {
   const sheet = page.getByTestId('print-view');
   await expect(sheet).toContainText('Secret word · Mot secret');
   await expect(sheet).toContainText('Snack Station');
-  await expect(sheet).toContainText('Coin collations');
+  await expect(sheet).toContainText('Coin des collations');
   await expect(sheet).toContainText('racontez-lui votre meilleure blague');
   await expect(sheet).toContainText('tell them your best joke');
 });

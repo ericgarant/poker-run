@@ -13,7 +13,7 @@ html,
 body {
   margin: 0;
   max-width: 100vw;
-  overflow-x: hidden;
+  overscroll-behavior-y: none; /* no pull-to-refresh / rubber-band mid-trade */
   background: #03241a;
   color: #fffdf7;
   -webkit-text-size-adjust: 100%;
@@ -21,7 +21,12 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  overflow-x: hidden;
+}
+/* clip (not hidden) so body doesn't become its own scroll container: keeps the sticky header and scroll locks working */
 body {
+  overflow-x: clip;
   font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   min-height: 100vh;
   min-height: 100dvh;
@@ -56,8 +61,24 @@ select {
 .safe-bottom { padding-bottom: max(1rem, var(--sab)); }
 .safe-x { padding-left: max(1rem, var(--sal)); padding-right: max(1rem, var(--sar)); }
 
+/* Playfair defaults to old-style figures ("2o26"); force lining, tabular numerals everywhere it is used. */
+.font-display {
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: 'lnum' 1, 'tnum' 1;
+}
+
+/* Visible keyboard focus on every control (gold-300 on felt ≈ 9:1). */
+:focus-visible {
+  outline: 3px solid #f7dc8b;
+  outline-offset: 3px;
+}
+.btn-press:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px #03241a, 0 0 0 6px #f7dc8b;
+}
+
 .gold-text {
-  background: linear-gradient(180deg, #fbe7a6 0%, #efc75e 45%, #b0852a 100%);
+  background: linear-gradient(180deg, #fbe7a6 0%, #efc75e 60%, #d4a63a 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -164,5 +185,6 @@ select {
   .print-sheet { position: static !important; background: #fff !important; color: #000 !important; padding: 0 !important; overflow: visible !important; }
   .print-grid { display: grid !important; grid-template-columns: 1fr 1fr !important; gap: 10mm !important; }
   .clue-card { break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; border: 2px dashed #555 !important; background: #fff !important; color: #000 !important; }
-  .clue-card * { color: #000 !important; }
+  .clue-card * { color: #000 !important; opacity: 1 !important; }
+  .clue-card .text-xs { font-size: 10pt !important; }
 }

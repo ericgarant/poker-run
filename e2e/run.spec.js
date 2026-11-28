@@ -23,7 +23,7 @@ const cardOf = (page, n) => page.getByTestId(`slot-${n}`).getAttribute('data-car
 
 test('join, unlock all five stations, duplicate guard, showdown', async ({ page }) => {
   await join(page, 'Grandpa Joe');
-  await expect(page.getByTestId('tab-tip')).toContainText('Keep this tab open');
+  await expect(page.getByTestId('tab-tip')).toContainText('keep this page open');
   await noHorizontalScroll(page);
 
   await unlock(page, 'snacks');
@@ -94,7 +94,7 @@ test('two-phone trade handshake', async ({ browser }, testInfo) => {
   for (const p of [a, b]) {
     await unlock(p, 'SNACKS');
     await unlock(p, 'PHOTOS');
-    await expect(p.getByTestId('trade-badge')).toHaveText('1 Left');
+    await expect(p.getByTestId('trade-badge')).toHaveText('1 trade left');
   }
   const a1 = await cardOf(a, 1);
   const b2 = await cardOf(b, 2);
