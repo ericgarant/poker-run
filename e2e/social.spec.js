@@ -47,7 +47,7 @@ test('two trades with two different partners; a repeat partner is refused', asyn
   const B = await player(browser, testInfo, 'Bobby');
   const C = await player(browser, testInfo, 'Chloé');
   await trade(A.p, 'Alice', B.p, 'Bobby', 1, 1);
-  await expect(A.p.getByTestId('trade-badge')).toHaveText('1 échange restant');
+  await expect(A.p.getByTestId('trade-badge')).toHaveText('1');
 
   // Alice can't trade with Bobby again
   await A.p.getByTestId('trade-btn').click();
@@ -60,8 +60,8 @@ test('two trades with two different partners; a repeat partner is refused', asyn
   await A.p.keyboard.press('Escape');
 
   await trade(A.p, 'Alice', C.p, 'Chloé', 2, 2);
-  await expect(A.p.getByTestId('trade-btn')).toContainText('Échanges utilisés');
-  await expect(C.p.getByTestId('trade-badge')).toHaveText('1 échange restant');
+  await expect(A.p.getByTestId('trade-badge')).toHaveText('✓');
+  await expect(C.p.getByTestId('trade-badge')).toHaveText('1');
   for (const x of [A, B, C]) await x.ctx.close();
 });
 
@@ -123,6 +123,7 @@ test('Meet & Greet: 3 hellos earn a Joker that swaps one card', async ({ browser
 test('host showdown reveal goes from last place to the winner', async ({ browser }, testInfo) => {
   const hand = async (name) => {
     const X = await player(browser, testInfo, name, ['SNACKS', 'PHOTOS', 'COUCH', '1955', '2026']);
+    await X.p.getByTestId('to-showdown').click();
     await X.p.getByTestId('showdown').waitFor({ timeout: 8000 });
     await X.p.getByTestId('close-showdown').click();
     await X.p.getByTestId('menu-btn').click();

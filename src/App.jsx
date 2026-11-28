@@ -33,7 +33,14 @@ import {
   Undo2,
   Users,
   X,
+  Popcorn,
+  Camera,
+  Sofa,
+  VenetianMask,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
+import { installAudioUnlock, isMuted, onMuteChange, play, setMuted } from './sound.js';
 
 import {
   DEFAULT_CONFIG,
@@ -320,6 +327,7 @@ const CARD_SIZES = {
 /** Ivory card face. Fills its parent; give the parent an aspect ratio. */
 export function CardFace({ card, size = 'md', highlight = false }) {
   const { r, s } = parseCard(card);
+  const foil = r >= 11 && (size === 'md' || size === 'lg');
   const z = CARD_SIZES[size];
   const red = s === 'H' || s === 'D';
   const ink = red ? 'text-suitred' : 'text-ink';
@@ -332,7 +340,7 @@ export function CardFace({ card, size = 'md', highlight = false }) {
   );
   return (
     <div
-      className={`ivory-card relative w-full h-full ${z.round} ${z.pad} select-none font-display ${highlight ? 'gold-ring' : 'shadow-[0_4px_14px_rgba(0,0,0,0.35)]'}`}
+      className={`ivory-card relative w-full h-full ${z.round} ${z.pad} select-none font-display ${foil ? 'foil' : ''} ${highlight ? 'gold-ring' : 'shadow-[0_4px_14px_rgba(0,0,0,0.35)]'}`}
       role="img"
       aria-label={cardName(card)}
     >
@@ -353,15 +361,33 @@ export function CardFace({ card, size = 'md', highlight = false }) {
   );
 }
 
+/** Each station has its own card back: colour + emblem (1 snacks, 2 photos, 3 couch, 4–5 the Secret Dealers). */
+const STATION_THEMES = [
+  { Icon: Popcorn, bg: '#7a1a24' },
+  { Icon: Camera, bg: '#173a63' },
+  { Icon: Sofa, bg: '#4a2460' },
+  { Icon: VenetianMask, bg: '#17191b' },
+  { Icon: VenetianMask, bg: '#17191b' },
+];
+function stationTheme(station) {
+  return STATION_THEMES[(station - 1 + 5) % 5] || STATION_THEMES[0];
+}
+export function trailName(i) {
+  return tr('trailNames').split('|')[i] || stationName(i);
+}
+
 function CardBack({ station, size = 'md' }) {
   const big = size === 'md' || size === 'lg';
+  const { Icon, bg } = stationTheme(station);
   return (
-    <div className="card-back-pattern relative w-full h-full rounded-xl shadow-[0_4px_14px_rgba(0,0,0,0.4)] ring-2 ring-ivory-100/80 flex items-center justify-center select-none">
+    <div
+      className="station-back relative w-full h-full rounded-xl shadow-[0_4px_14px_rgba(0,0,0,0.4)] ring-2 ring-ivory-100/80 flex items-center justify-center select-none"
+      style={{ backgroundColor: bg }}
+    >
       <div className="absolute inset-[7%] rounded-lg border-2 border-gold-400/70" />
-      <div className="relative flex flex-col items-center text-ivory-50 font-display">
-        <Lock className={big ? 'w-5 h-5 mb-1 opacity-90' : 'w-3 h-3 opacity-90'} />
-        {big && <span className="text-xs uppercase tracking-[0.18em] opacity-90">Station</span>}
-        <span className={`${big ? 'text-3xl' : 'text-base'} font-black leading-none gold-text`}>{station}</span>
+      <div className="relative flex flex-col items-center text-gold-300 font-display">
+        <Icon className={big ? 'w-8 h-8 mb-1' : 'w-4 h-4'} aria-hidden="true" />
+        {big && <span className="text-2xl font-black leading-none gold-text">{station}</span>}
       </div>
     </div>
   );
@@ -696,7 +722,7 @@ function Rich({ text, slots = {} }) {
 const inputCls =
   'w-full min-h-[56px] rounded-2xl bg-ivory-50 text-ink px-4 text-xl font-bold tracking-wider placeholder:text-ink/75 placeholder:font-normal placeholder:tracking-normal outline-none ring-2 ring-transparent focus:ring-4 focus:ring-gold-300';
 
-/** Always-mounted live region at the bottom (so screen readers announce it and it never covers headers). */
+/** Always-mounted live region at the top, so it never covers the hand or the buttons at the bottom. */
 function Toast({ toast, onDismiss }) {
   const tone =
     toast && toast.tone === 'bad'
@@ -709,7 +735,7 @@ function Toast({ toast, onDismiss }) {
       role={toast && toast.tone === 'bad' ? 'alert' : 'status'}
       aria-live={toast && toast.tone === 'bad' ? 'assertive' : 'polite'}
       className="fixed left-0 right-0 z-[95] flex justify-center px-4 pointer-events-none"
-      style={{ bottom: 'max(1rem, env(safe-area-inset-bottom))' }}
+      style={{ top: 'max(0.75rem, env(safe-area-inset-top))' }}
     >
       {toast && (
         <button
@@ -874,28 +900,13 @@ function PlatformWarning({ inApp, storageOk }) {
   );
 }
 
-function Header({ player, hand, count, onRankings, onMenu }) {
-  // Only stick while the header is a small share of the screen (large text / landscape would otherwise bury the page).
-  const ref = useRef(null);
-  const [stick, setStick] = useState(true);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const check = () => setStick(el.offsetHeight < window.innerHeight * 0.33);
-    check();
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null;
-    if (ro) ro.observe(el);
-    window.addEventListener('resize', check);
-    return () => {
-      if (ro) ro.disconnect();
-      window.removeEventListener('resize', check);
-    };
-  }, []);
+/** Top bar: who you are, how many cards, the menu, and the trail of five station chips. */
+function TopBar({ player, count, onMenu, onStation }) {
   return (
-    <header ref={ref} className={`${stick ? 'sticky' : 'relative'} top-0 z-30 safe-top safe-x pb-3 bg-felt-950 border-b border-gold-500/30`}>
+    <header className="safe-top safe-x pb-2 bg-felt-950/85 border-b border-gold-500/30">
       <div className="max-w-md mx-auto">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 sm:w-14 sm:h-14 shrink-0 rounded-full bg-ivory-50/10 ring-2 ring-gold-400 flex items-center justify-center text-2xl sm:text-4xl" aria-hidden="true">
+          <div className="w-11 h-11 shrink-0 rounded-full bg-ivory-50/10 ring-2 ring-gold-400 flex items-center justify-center text-2xl" aria-hidden="true">
             {player.avatar}
           </div>
           <div className="flex-1 min-w-0">
@@ -910,31 +921,181 @@ function Header({ player, hand, count, onRankings, onMenu }) {
             <Menu className="w-6 h-6" />
           </button>
         </div>
-        <div className="mt-3 flex flex-wrap items-stretch gap-2">
-          <div
-            className={`flex-1 min-w-[180px] max-w-full rounded-2xl px-3 py-1.5 flex items-center gap-2 font-bold ${
-              hand.made ? 'bg-gradient-to-r from-gold-300 via-gold-400 to-gold-500 text-felt-950 glow' : 'bg-gold-400/15 text-gold-300 border border-gold-400/50'
-            }`}
-          >
-            <Trophy className="w-6 h-6 shrink-0" />
-            <span className="min-w-0 flex flex-col leading-tight">
-              <span className="text-xs uppercase tracking-[0.18em] opacity-90">{tr('bestHand')}</span>
-              <span className="text-lg break-words" data-testid="best-hand">
-                {hand.title}
-              </span>
-            </span>
-          </div>
-          <button
-            onClick={onRankings}
-            className="btn-press grow-0 basis-[84px] min-w-[84px] min-h-[56px] px-1.5 py-1 rounded-2xl bg-white/10 border border-white/30 font-bold text-xs leading-tight flex flex-col items-center justify-center gap-0.5 text-center"
-            data-testid="rankings-btn"
-          >
-            <HelpCircle className="w-5 h-5 shrink-0 text-gold-300" />
-            <span>{tr('rankingsBtn')}</span>
-          </button>
-        </div>
+        <StationTrail player={player} onStation={onStation} />
       </div>
     </header>
+  );
+}
+
+function StationTrail({ player, onStation }) {
+  const next = player.slots.findIndex((c) => !c);
+  return (
+    <ol className="mt-2 grid grid-cols-5 gap-1" aria-label={tr('fiveStations')}>
+      {player.slots.map((c, i) => {
+        const { Icon } = STATION_THEMES[i];
+        const name = trailName(i);
+        return (
+          <li key={i}>
+            <button
+              type="button"
+              onClick={() => onStation(i)}
+              className="btn-press w-full min-h-[56px] flex flex-col items-center gap-1 rounded-xl"
+              aria-label={tr(c ? 'trailDone' : 'trailTodo', { n: i + 1, name })}
+              data-testid={`trail-${i + 1}`}
+              data-done={c ? '1' : '0'}
+            >
+              <span className={`chip relative ${c ? 'on' : i === next ? 'next' : ''}`}>{c ? <Check className="w-5 h-5" strokeWidth={3} /> : <Icon className="w-5 h-5" />}</span>
+              <span className={`text-[11px] leading-tight font-bold ${c ? 'text-gold-300' : 'text-ivory-100/80'}`}>{name}</span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** The middle of the table: your best hand, a ten-step strength ladder, and what to do next. */
+function HandStage({ hand, count, onRankings, onShowdown, tradePending, onTrade, player, config, onStation, onScan }) {
+  const next = player.slots.findIndex((c) => !c);
+  const lit = hand.cat < 0 ? 0 : hand.cat + 1;
+  return (
+    <section className="flex-1 flex flex-col items-center justify-center text-center px-4 py-3 gap-2" aria-live="polite">
+      <p className="text-xs uppercase tracking-[0.18em] text-gold-300 font-bold">{tr('bestHand')}</p>
+      <h2 className={`font-display font-black leading-tight text-[clamp(28px,8.5vw,40px)] ${hand.made ? 'gold-text' : 'text-ivory-50'}`} data-testid="best-hand" key={hand.title}>
+        <span className="land inline-block">{hand.title}</span>
+      </h2>
+      <button type="button" onClick={onRankings} className="btn-press flex flex-col items-center gap-1.5 min-h-[48px] px-3 rounded-xl" aria-label={tr('ladderAria', { n: lit })} data-testid="rankings-btn">
+        <span className="ladder" aria-hidden="true">
+          {Array.from({ length: 10 }).map((_, i) => (
+            <span key={i} className={i < lit ? 'on' : ''} />
+          ))}
+        </span>
+        <span className="text-xs font-bold text-ivory-100/80 underline underline-offset-2">{tr('rankingsBtn')}</span>
+      </button>
+      {tradePending && (
+        <button type="button" onClick={onTrade} className="btn-press mt-1 min-h-[48px] px-4 rounded-full bg-gold-400/15 border-2 border-gold-400 font-bold text-gold-300" data-testid="trade-pill">
+          {tr('tradeOpenPill')}
+        </button>
+      )}
+      {next >= 0 && !tradePending && (
+        <div className="w-full max-w-sm mt-3 rounded-2xl bg-felt-950/55 border border-white/20 p-3 text-left flex gap-3 items-start" data-testid="next-station">
+          {React.createElement(STATION_THEMES[next].Icon, { className: 'w-7 h-7 text-gold-300 shrink-0 mt-0.5', 'aria-hidden': true })}
+          <div className="flex-1 min-w-0">
+            <div className="font-bold leading-tight">{tr('nextStation', { name: stationName(next) })}</div>
+            <p className="text-sm text-ivory-100/85 leading-snug mt-0.5">{next >= 3 ? stationPrompt(config, next) : tr('nextHouseHelp')}</p>
+            <button type="button" onClick={() => (next >= 3 ? onStation(next) : onScan())} className="btn-press mt-2 min-h-[44px] px-4 rounded-full bg-gold-400 text-felt-950 font-bold text-sm">
+              {next >= 3 ? tr('nextDealerBtn') : tr('nextHouseBtn')}
+            </button>
+          </div>
+        </div>
+      )}
+      {count === 5 && !tradePending && (
+        <div className="w-full max-w-xs mt-2 space-y-2">
+          <p className="font-bold text-ivory-100/90">{tr('handComplete')}</p>
+          <BigButton onClick={onShowdown} className="pulse-gold" testId="to-showdown">
+            <Trophy className="w-5 h-5" /> {tr('toShowdown')}
+          </BigButton>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** Display order: pairs and sets together, high to low; empty stations after. Keys stay the station index. */
+function fanOrder(slots) {
+  const counts = {};
+  slots.forEach((c) => c && (counts[parseCard(c).r] = (counts[parseCard(c).r] || 0) + 1));
+  const filled = slots.map((c, i) => ({ c, i })).filter((x) => x.c);
+  filled.sort((x, y) => {
+    const rx = parseCard(x.c).r;
+    const ry = parseCard(y.c).r;
+    return counts[ry] - counts[rx] || ry - rx || x.i - y.i;
+  });
+  return [...filled, ...slots.map((c, i) => ({ c, i })).filter((x) => !x.c)];
+}
+
+function HandFan({ player, revealed, keys, onCard }) {
+  const order = fanOrder(player.slots);
+  return (
+    <section className="fan" aria-label={tr('yourCards')}>
+      {order.map(({ c, i }, pos) => {
+        const o = pos - 2;
+        return (
+          <div key={i} className="fan-item" style={{ '--o': o, '--a': Math.abs(o), zIndex: c ? 10 + pos : pos }}>
+            {c ? (
+              <button type="button" onClick={() => onCard(i)} aria-label={cardName(c)} className="btn-press" data-testid={`fan-card-${i + 1}`}>
+                <CardSlot station={i + 1} card={c} revealed={revealed.has(i)} highlight={keys.has(c)} />
+              </button>
+            ) : (
+              <div className="slot-empty" data-testid={`slot-${i + 1}`} data-card="" aria-label={tr('stationLocked', { n: i + 1 })}>
+                {React.createElement(STATION_THEMES[i].Icon, { className: 'w-6 h-6', 'aria-hidden': true })}
+                <span className="font-display font-black text-xl leading-none">{i + 1}</span>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
+function DockButton({ icon: Icon, label, badge, badgeRed, hot, dim, onClick, testId, badgeTestId, ariaLabel }) {
+  return (
+    <button type="button" onClick={onClick} className={`btn-press dock-btn ${hot ? 'hot' : ''} ${dim ? 'dim' : ''}`} data-testid={testId} aria-label={ariaLabel}>
+      <span className="dock-ico">
+        <Icon className="w-6 h-6" />
+      </span>
+      <span>{label}</span>
+      {badge != null && badge !== '' && (
+        <span className={`dock-badge ${badgeRed ? 'red' : ''}`} data-testid={badgeTestId}>
+          {badge}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** Look closer: the card large, tilting under your finger, with where it came from. */
+function CardZoom({ open, onClose, card, station }) {
+  const rootRef = useRef(null);
+  const closeRef = useRef(null);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  useScrollLock(open);
+  useOverlay(open, onClose, rootRef, closeRef);
+  useEffect(() => {
+    if (open) setTilt({ x: 0, y: 0 });
+  }, [open]);
+  if (!open || !card) return null;
+  const onMove = (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width - 0.5;
+    const py = (e.clientY - r.top) / r.height - 0.5;
+    setTilt({ x: Math.max(-0.5, Math.min(0.5, px)), y: Math.max(-0.5, Math.min(0.5, py)) });
+  };
+  return (
+    <div
+      ref={rootRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={cardName(card)}
+      tabIndex={-1}
+      className="fixed inset-0 z-[60] bg-black/80 flex flex-col items-center justify-center gap-5 p-6 outline-none modal-backdrop"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      data-testid="card-zoom"
+    >
+      <div className="card-scene" style={{ perspective: '900px' }} onPointerMove={onMove} onPointerLeave={() => setTilt({ x: 0, y: 0 })}>
+        <div className="zoom-card aspect-[5/7] pop-in" style={{ transform: `rotateY(${tilt.x * 22}deg) rotateX(${-tilt.y * 22}deg)` }}>
+          <CardFace card={card} size="lg" />
+        </div>
+      </div>
+      <div className="text-center">
+        <div className="font-display font-black text-3xl">{cardName(card)}</div>
+        <div className="text-ivory-100/80 font-semibold">{tr('zoomFrom', { n: station + 1, name: stationName(station) })}</div>
+      </div>
+      <button ref={closeRef} type="button" onClick={onClose} className="btn-press min-h-[52px] px-6 rounded-full bg-white/10 border-2 border-white/30 font-bold" data-testid="zoom-close">
+        {tr('zoomClose')}
+      </button>
+    </div>
   );
 }
 
@@ -951,13 +1112,13 @@ const RANKING_EXAMPLES = [
   { cat: 0, cards: ['AH', 'JC', '8D', '5S', '2C'], tip: 'tip0' },
 ];
 
-function RankingsModal({ open, onClose }) {
+function RankingsModal({ open, onClose, current = -1 }) {
   return (
     <Modal open={open} onClose={onClose} title={tr('rankingsTitle')} icon={<HelpCircle className="w-6 h-6 text-gold-300" />} testId="rankings-modal">
       <p className="text-ivory-100/90 mb-3">{tr('rankingsIntro')}</p>
       <ol className="space-y-2">
         {RANKING_EXAMPLES.map((ex, i) => (
-          <li key={ex.cat} className={`rounded-2xl p-3 flex items-center gap-3 ${i === 0 ? 'bg-gold-400/20 border border-gold-400/60' : 'bg-white/5 border border-white/10'}`}>
+          <li key={ex.cat} className={`rounded-2xl p-3 flex items-center gap-3 ${ex.cat === current ? 'bg-gold-400/20 border-2 border-gold-400' : 'bg-white/5 border border-white/10'}`} aria-current={ex.cat === current ? 'true' : undefined}>
             <span className="w-7 text-center font-display font-black text-2xl text-gold-300 shrink-0">{10 - i}</span>
             <div className="flex-1 min-w-0">
               <div className="font-bold text-lg leading-tight">{categoryName(ex.cat)}</div>
@@ -973,7 +1134,7 @@ function RankingsModal({ open, onClose }) {
   );
 }
 
-function UnlockModal({ open, onClose, player, config, onSubmit }) {
+function UnlockModal({ open, onClose, player, config, onSubmit, initialStation = null }) {
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState(null);
   const [shakeKey, setShakeKey] = useState(0);
@@ -990,12 +1151,17 @@ function UnlockModal({ open, onClose, player, config, onSubmit }) {
       setCode('');
       setMsg(null);
       setFocusDealer(null);
+    } else if (initialStation !== null && initialStation >= 3 && !player.slots[initialStation]) {
+      // Opened from a Secret Dealer chip: go straight to that dealer's PIN.
+      setFocusDealer(initialStation);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const submit = (e) => {
     e && e.preventDefault();
     const r = onSubmit(code);
+    if (r.status !== 'ok') play(r.status === 'dup' ? 'tap' : 'bad');
     if (r.status === 'ok') {
       onClose();
     } else if (r.status === 'dup') {
@@ -1187,7 +1353,7 @@ function HandDelta({ before, after, title, compare = true }) {
       <div className="text-sm uppercase tracking-[0.18em] font-bold text-gold-300">{title}</div>
       <div className="mt-1 flex flex-wrap items-center gap-x-2 text-lg font-bold leading-tight">
         <span className="text-ivory-100/90">{b.title}</span>
-        <ChevronRight className="w-5 h-5 shrink-0 text-gold-300" aria-hidden="true" />
+        <span className="text-gold-300" aria-hidden="true">→</span>
         <span data-testid="preview-after">{a.title}</span>
       </div>
       {b.score != null && a.score != null && <div className="text-sm text-ivory-100/90">{tr('scoreChange', { a: b.score, b: a.score })}</div>}
@@ -1211,7 +1377,7 @@ function Receipt({ code }) {
   );
 }
 
-function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, config }) {
+function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, config, scanned = null, onScannedUsed = () => {} }) {
   const t = player.trade || {};
   const trades = player.trades || [];
   const limit = config.tradeLimit || 2;
@@ -1244,6 +1410,22 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify, c
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // A trade code read by the main scanner: finish my offer with it, or start accepting theirs.
+  useEffect(() => {
+    if (!open || !scanned) return;
+    onScannedUsed();
+    const [code, name = ''] = unpackParts(scanned.value);
+    if (scanned.kind === 'return') {
+      if (t.offer) completeWith(code, name);
+      else setErr(tr('returnMismatch'));
+    } else if (!t.offer && !t.pending && left > 0) {
+      setMode('accept-enter');
+      setInput(normalizeCodeInput(code));
+      if (name) setPartner(name);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, scanned]);
 
   const go = (m) => {
     setMode(m);
@@ -1805,14 +1987,31 @@ function RestoreForm({ onRestore }) {
   );
 }
 
-function SettingsModal({ open, onClose, player, config, onRestore, onLeave, install, onInstall, onDealer }) {
+function SettingsModal({ open, onClose, player, config, onRestore, onLeave, install, onInstall, onDealer, onHost }) {
   const [tab, setTab] = useState('backup');
+  const [mute, setMute] = useState(isMuted);
+  useEffect(() => onMuteChange(setMute), []);
   const [leaveArm, setLeaveArm] = useState(false);
   useEffect(() => {
     if (open) setLeaveArm(false);
   }, [open]);
   return (
     <Modal open={open} onClose={onClose} title={tr('settingsTitle')} icon={<Settings className="w-6 h-6 text-gold-300" />} testId="settings-modal">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={!mute}
+        onClick={() => {
+          setMuted(!mute);
+          if (mute) setTimeout(() => play('chip'), 30);
+        }}
+        className="btn-press mb-4 w-full min-h-[60px] rounded-2xl bg-white/5 border-2 border-white/30 px-4 flex items-center gap-3 text-left"
+        data-testid="sound-toggle"
+      >
+        {mute ? <VolumeX className="w-6 h-6 text-ivory-100/80 shrink-0" /> : <Volume2 className="w-6 h-6 text-gold-300 shrink-0" />}
+        <span className="flex-1 font-bold text-lg">{tr('soundLbl')}</span>
+        <span className={`min-w-[84px] text-center rounded-full px-3 py-1 font-bold ${mute ? 'bg-white/10' : 'bg-gold-400 text-felt-950'}`}>{mute ? tr('soundOff') : tr('soundOn')}</span>
+      </button>
       <div className="grid grid-cols-2 gap-2 mb-4">
         {[
           ['backup', tr('backupTab')],
@@ -1842,6 +2041,19 @@ function SettingsModal({ open, onClose, player, config, onRestore, onLeave, inst
           <span className="block text-sm text-ivory-100/90">{tr('dealerSub')}</span>
         </span>
       </button>
+      {onHost && (
+        <button
+          onClick={onHost}
+          className="btn-press mt-3 w-full min-h-[64px] rounded-2xl bg-white/5 border-2 border-white/30 px-4 flex items-center gap-3 text-left"
+          data-testid="settings-host"
+        >
+          <Settings className="w-6 h-6 text-gold-300 shrink-0" />
+          <span className="flex-1">
+            <span className="block font-bold text-lg leading-tight">{tr('hostTitle')}</span>
+            <span className="block text-sm text-ivory-100/90">{tr('hostMenuSub')}</span>
+          </span>
+        </button>
+      )}
       {!install.installed && (
         <button
           onClick={onInstall}
@@ -2233,7 +2445,7 @@ function HandProof({ player }) {
 }
 
 /** Meet & Greet: say hello to 3 different players (scan their hello QR or type their hello code) to earn a Joker. */
-function HelloModal({ open, onClose, player, setPlayer, config, onCardChanged, notify }) {
+function HelloModal({ open, onClose, player, setPlayer, config, onCardChanged, notify, scanned = null, onScannedUsed = () => {} }) {
   const [scanning, setScanning] = useState(false);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
@@ -2266,11 +2478,22 @@ function HelloModal({ open, onClose, player, setPlayer, config, onCardChanged, n
     setErr('');
     setName('');
     setCode('');
+    play('chip');
     if (next.length === HELLOS_FOR_JOKER) {
-      fireConfetti(1.6); // the Joker panel appears right here, no toast needed
+      fireConfetti(1.6);
+      play('great');
+      notify(tr('jokerReady'));
     } else notify(tr('helloAdded', { name: n.trim(), n: next.length, total: HELLOS_FOR_JOKER }));
     return undefined;
   };
+  // A hello code read by the main scanner.
+  useEffect(() => {
+    if (!open || !scanned) return;
+    onScannedUsed();
+    const [c, av, n] = unpackParts(scanned.value);
+    addMet(n || '', av, c);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, scanned]);
 
   const applyJoker = () => {
     const card = player.slots[sel];
@@ -2959,6 +3182,19 @@ function PrintView({ config, onClose }) {
  * 5. APP
  * ===================================================================== */
 
+/** The main scanner reads every code of the game: stations, trade offers and returns, and hellos. */
+export function parseAnyScan(text) {
+  for (const kind of ['hello', 'offer', 'return']) {
+    const t = String(text || '').trim();
+    if (t.startsWith(qrPayload(kind, ''))) {
+      const value = readQr(kind, t);
+      return value ? { kind, value } : null;
+    }
+  }
+  const st = codeFromScan(text);
+  return st ? { kind: 'station', ...st } : null;
+}
+
 export default function App() {
   useEffect(() => {
     try {
@@ -2987,7 +3223,9 @@ export default function App() {
   }, [modal, showdown, scanning]);
   const toastTimer = useRef(0);
   const urlHandled = useRef(false);
-  const showdownQueued = useRef(false);
+  const [zoom, setZoom] = useState(null); // station index of the card shown up close
+  const [unlockAt, setUnlockAt] = useState(null); // station picked from the chip trail
+  const [scanned, setScanned] = useState(null); // a trade or hello code read by the main scanner
 
   const setPlayer = useCallback((next) => {
     const val = typeof next === 'function' ? next(playerRef.current) : next;
@@ -3008,32 +3246,29 @@ export default function App() {
     toastTimer.current = setTimeout(() => setToast(null), tone === 'bad' ? 8000 : 4000);
   }, []);
 
-  /** Flip a slot face-down then face-up; celebrate pairs+; auto-open showdown at 5/5. */
+  /** Flip a card in the hand face-down then face-up, with a sound; celebrate a pair or better.
+   * The showdown never opens by itself: at 5/5 the table shows a button for it. */
   const animateReveal = useCallback((i) => {
     setRevealed((s) => {
       const n = new Set(s);
       n.delete(i);
       return n;
     });
-    setTimeout(() => setRevealed((s) => new Set(s).add(i)), 160);
+    setTimeout(() => {
+      setRevealed((s) => new Set(s).add(i));
+      play('flip');
+    }, 160);
     setTimeout(() => {
       const p = playerRef.current;
       if (!p) return;
       buzz(50);
       const h = describeHand(p.slots);
-      if (h.made) fireConfetti(h.cat >= 4 ? 1.6 : 1);
-      if (p.slots.every(Boolean) && !p.showdownSeen && !showdownQueued.current) {
-        // Mark it now so overlapping reveal timers (fast unlocks) can't queue it twice.
-        showdownQueued.current = true;
-        setPlayer((q) => (q ? { ...q, showdownSeen: true } : q));
-        setTimeout(() => {
-          showdownQueued.current = false;
-          setModal(null);
-          setShowdown(true);
-        }, 1500);
+      if (h.made) {
+        fireConfetti(h.cat >= 4 ? 1.6 : 1);
+        play(h.cat >= 4 ? 'great' : 'good');
       }
     }, 950);
-  }, [setPlayer]);
+  }, []);
 
   const doUnlock = useCallback(
     (raw) => {
@@ -3119,6 +3354,11 @@ export default function App() {
 
   const onScan = (r) => {
     setScanning(false);
+    if (r.kind === 'hello' || r.kind === 'offer' || r.kind === 'return') {
+      setScanned(r);
+      setModal(r.kind === 'hello' ? 'hello' : 'trade');
+      return;
+    }
     if (r.g) {
       const c = decodeConfig(r.g, configRef.current);
       if (c) setConfig({ ...configRef.current, ...c });
@@ -3222,109 +3462,158 @@ export default function App() {
   const t = player.trade || {};
   const tradesLeft = Math.max(0, (config.tradeLimit || 2) - (player.trades || []).length);
   const bPending = !!t.pending; // Player B may still need to show their return code
-  const allUsed = tradesLeft === 0 && !t.offer && !bPending;
-  const tradeLabel = t.offer ? tr('finishTrade') : bPending ? tr('showMyReturn') : allUsed ? tr('tradeUsed') : tr('tradeBtn');
-  const tradeLocked = count < 2 && !allUsed && !t.offer && !bPending;
+  const tradePending = !!t.offer || bPending;
+  const allUsed = tradesLeft === 0 && !tradePending;
+  const tradeLocked = count < 2 && !allUsed && !tradePending;
+  const met = (player.met || []).length;
+  const jokerUsed = (player.discarded || []).length > 0;
+  const jokerReady = met >= HELLOS_FOR_JOKER && !jokerUsed;
 
   return (
-    <div className="felt-bg">
-      <Header player={player} hand={hand} count={count} onRankings={() => setModal('rankings')} onMenu={() => setModal('settings')} />
-      <main className="safe-x safe-bottom pt-4">
-        <div className="max-w-md sm:max-w-2xl mx-auto space-y-4">
-          {(inApp || !store.ok) && <PlatformWarning inApp={inApp} storageOk={store.ok} />}
-          {!bannerHidden && count < 2 && (
-            <div className="rounded-2xl bg-felt-950/60 border border-gold-400/50 pl-3 py-1 flex gap-2 items-center" data-testid="tab-tip">
-              <Lightbulb className="w-6 h-6 shrink-0 text-gold-300" aria-hidden="true" />
-              <p className="flex-1 min-w-0 break-words text-base font-semibold leading-snug">
-                {install.installed ? tr('tipInstalled') : tr('tipBrowser')}
-              </p>
-              <button
-                aria-label={tr('hideTip')}
-                className="w-12 h-12 rounded-full flex items-center justify-center hover:bg-white/10 shrink-0"
-                onClick={() => {
-                  setBannerHidden(true);
-                  sessionSet(KEY_BANNER, '1');
-                }}
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-          )}
-
-          <section aria-label={tr('yourCards')} className="flex flex-wrap justify-center gap-2 sm:gap-4 py-1">
-            {player.slots.map((c, i) => (
-              <div key={i} className="w-[29%] sm:w-[17%]">
-                <CardSlot station={i + 1} card={c} revealed={revealed.has(i)} highlight={!!c && keys.has(c)} />
+    <div className="felt-bg table-screen">
+      <TopBar
+        player={player}
+        count={count}
+        onMenu={() => setModal('settings')}
+        onStation={(i) => {
+          play('tap');
+          setUnlockAt(i);
+          setModal('unlock');
+        }}
+      />
+      {((inApp || !store.ok) || (!bannerHidden && count < 2)) && (
+        <div className="safe-x pt-3">
+          <div className="max-w-md mx-auto space-y-2">
+            {(inApp || !store.ok) && <PlatformWarning inApp={inApp} storageOk={store.ok} />}
+            {!bannerHidden && count < 2 && (
+              <div className="rounded-2xl bg-felt-950/60 border border-gold-400/50 pl-3 py-1 flex gap-2 items-center" data-testid="tab-tip">
+                <Lightbulb className="w-5 h-5 shrink-0 text-gold-300" aria-hidden="true" />
+                <p className="flex-1 min-w-0 break-words text-sm font-semibold leading-snug">{install.installed ? tr('tipInstalled') : tr('tipBrowser')}</p>
+                <button
+                  aria-label={tr('hideTip')}
+                  className="w-12 h-12 rounded-full flex items-center justify-center hover:bg-white/10 shrink-0"
+                  onClick={() => {
+                    setBannerHidden(true);
+                    sessionSet(KEY_BANNER, '1');
+                  }}
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-            ))}
-          </section>
-
-          <div className="space-y-4 max-w-md mx-auto">
-            <BigButton onClick={() => setModal('unlock')} testId="enter-code-btn" className="min-h-[72px] text-xl">
-              <KeyRound className="w-6 h-6" />
-              <span className="flex flex-col leading-tight">
-                <span>{tr('enterCode')}</span>
-                <span className="text-sm font-semibold opacity-80">{tr('unlockSub')}</span>
-              </span>
-            </BigButton>
-
-            <div className="grid grid-cols-2 gap-3">
-              <BigButton variant="ghost" className="flex-col !gap-1 !px-2 text-base leading-tight" onClick={() => setScanning(true)} testId="scan-btn">
-                <ScanLine className="w-6 h-6 text-gold-300" /> <span>{tr('scanTitle')}</span>
-              </BigButton>
-              {(() => {
-                const met = (player.met || []).length;
-                const jokerReady = met >= HELLOS_FOR_JOKER && !(player.discarded || []).length;
-                return (
-                  <BigButton
-                    variant="ghost"
-                    className={`flex-col !gap-1 !px-2 text-base leading-tight ${jokerReady ? 'ring-4 ring-gold-400/70' : ''}`}
-                    onClick={() => setModal('hello')}
-                    testId="hello-btn"
-                  >
-                    <Users className="w-6 h-6 text-gold-300" />
-                    <span>{tr('helloTitle')}</span>
-                    <span className="absolute -top-2.5 -right-1 rounded-full bg-gold-400 text-felt-950 text-sm font-black px-2.5 py-0.5 shadow" data-testid="hello-badge">
-                      {jokerReady ? tr('jokerReady') : (player.discarded || []).length ? '✓' : `${Math.min(met, HELLOS_FOR_JOKER)}/${HELLOS_FOR_JOKER}`}
-                    </span>
-                  </BigButton>
-                );
-              })()}
-            </div>
-
-            <BigButton
-              variant="ivory"
-              className={t.offer || bPending ? 'ring-4 ring-gold-400/70' : ''}
-              onClick={() => setModal('trade')}
-              disabled={tradeLocked}
-              testId="trade-btn"
-            >
-              {allUsed ? <Check className="w-5 h-5 shrink-0" /> : <ArrowLeftRight className="w-5 h-5 shrink-0" />}
-              <span className="flex flex-col leading-tight">
-                <span>{tradeLabel}</span>
-                {tradeLocked && <span className="text-sm font-semibold">{tr('need2')}</span>}
-              </span>
-              {!allUsed && !t.offer && !bPending && !tradeLocked && (
-                <span className="absolute -top-2.5 -right-1 rounded-full bg-suitred text-white text-sm font-black px-2.5 py-0.5 shadow" data-testid="trade-badge">
-                  {tradesLeft === 1 ? tr('oneLeft') : tr('manyLeft', { n: tradesLeft })}
-                </span>
-              )}
-            </BigButton>
-
-            <BigButton variant="ghost" onClick={() => setShowdown(true)} testId="showdown-btn">
-              <Trophy className="w-5 h-5 text-gold-300" /> {tr('finalShowdown')} {count < 5 ? `(${count}/5)` : ''}
-            </BigButton>
+            )}
           </div>
-          <div className="h-4" />
         </div>
+      )}
+
+      <main className="flex-1 flex flex-col">
+        <HandStage
+          hand={hand}
+          count={count}
+          onRankings={() => setModal('rankings')}
+          onShowdown={() => {
+            play('chip');
+            setShowdown(true);
+          }}
+          tradePending={tradePending}
+          onTrade={() => setModal('trade')}
+          player={player}
+          config={config}
+          onStation={(i) => {
+            setUnlockAt(i);
+            setModal('unlock');
+          }}
+          onScan={() => setScanning(true)}
+        />
+        <HandFan
+          player={player}
+          revealed={revealed}
+          keys={keys}
+          onCard={(i) => {
+            play('tap');
+            setZoom(i);
+          }}
+        />
       </main>
 
-      {hostGear}
+      <nav className="dock" aria-label={tr('yourCards')}>
+        <DockButton
+          icon={Users}
+          label={tr('dockHello')}
+          badge={jokerReady ? tr('jokerReady') : jokerUsed ? '✓' : `${Math.min(met, HELLOS_FOR_JOKER)}/${HELLOS_FOR_JOKER}`}
+          hot={jokerReady}
+          onClick={() => setModal('hello')}
+          testId="hello-btn"
+          badgeTestId="hello-badge"
+        />
+        <DockButton
+          icon={allUsed ? Check : ArrowLeftRight}
+          label={tr('dockTrade')}
+          badge={allUsed ? '✓' : tradePending ? '!' : tradeLocked ? '' : tradesLeft}
+          badgeRed={tradePending}
+          hot={tradePending}
+          dim={tradeLocked || allUsed}
+          ariaLabel={tradeLocked ? `${tr('dockTrade')} : ${tr('need2')}` : allUsed ? tr('tradeUsed') : `${tr('dockTrade')} (${tr('tradeLeftAria', { n: tradesLeft })})`}
+          onClick={() => (tradeLocked ? notify(tr('need2'), 'info') : setModal('trade'))}
+          testId="trade-btn"
+          badgeTestId="trade-badge"
+        />
+        <button
+          type="button"
+          onClick={() => {
+            play('tap');
+            setScanning(true);
+          }}
+          className="btn-press dock-scan"
+          aria-label={tr('scanTitle')}
+          data-testid="scan-btn"
+        >
+          <ScanLine className="w-9 h-9" strokeWidth={2.4} />
+        </button>
+        <DockButton
+          icon={KeyRound}
+          label={tr('dockCode')}
+          ariaLabel={tr('enterCode')}
+          onClick={() => {
+            setUnlockAt(null);
+            setModal('unlock');
+          }}
+          testId="enter-code-btn"
+        />
+        <DockButton
+          icon={Trophy}
+          label={tr('dockShowdown')}
+          badge={count < 5 ? `${count}/5` : ''}
+          hot={count === 5 && !tradePending}
+          dim={count < 5}
+          onClick={() => setShowdown(true)}
+          testId="showdown-btn"
+        />
+      </nav>
 
-      <UnlockModal open={modal === 'unlock'} onClose={() => setModal(null)} player={player} config={config} onSubmit={doUnlock} />
-      <RankingsModal open={modal === 'rankings'} onClose={() => setModal(null)} />
-      <HelloModal open={modal === 'hello'} onClose={() => setModal(null)} player={player} setPlayer={setPlayer} config={config} onCardChanged={animateReveal} notify={notify} />
-      <TradeModal open={modal === 'trade'} onClose={() => setModal(null)} player={player} setPlayer={setPlayer} onCardChanged={animateReveal} notify={notify} config={config} />
+      <UnlockModal open={modal === 'unlock'} onClose={() => setModal(null)} player={player} config={config} onSubmit={doUnlock} initialStation={unlockAt} />
+      <RankingsModal open={modal === 'rankings'} onClose={() => setModal(null)} current={hand.made || count === 5 ? hand.cat : 0} />
+      <HelloModal
+        open={modal === 'hello'}
+        onClose={() => setModal(null)}
+        player={player}
+        setPlayer={setPlayer}
+        config={config}
+        onCardChanged={animateReveal}
+        notify={notify}
+        scanned={scanned && scanned.kind === 'hello' ? scanned : null}
+        onScannedUsed={() => setScanned(null)}
+      />
+      <TradeModal
+        open={modal === 'trade'}
+        onClose={() => setModal(null)}
+        player={player}
+        setPlayer={setPlayer}
+        onCardChanged={animateReveal}
+        notify={notify}
+        config={config}
+        scanned={scanned && scanned.kind !== 'hello' ? scanned : null}
+        onScannedUsed={() => setScanned(null)}
+      />
       <SettingsModal
         open={modal === 'settings'}
         onClose={() => setModal(null)}
@@ -3334,6 +3623,7 @@ export default function App() {
         install={install}
         onInstall={openInstall}
         onDealer={() => setModal('dealer')}
+        onHost={() => setModal('host')}
         onLeave={() => {
           setPlayer(null);
           setModal(null);
@@ -3346,12 +3636,27 @@ export default function App() {
         open={scanning}
         onClose={() => setScanning(false)}
         onResult={onScan}
+        parse={parseAnyScan}
+        wrongMsg={tr('notOurCode')}
         onTypeInstead={() => {
           setScanning(false);
+          setUnlockAt(null);
           setModal('unlock');
         }}
       />
-      <Showdown open={showdown} onClose={() => setShowdown(false)} player={player} />
+      <CardZoom open={zoom !== null && !!player.slots[zoom]} onClose={() => setZoom(null)} card={zoom !== null ? player.slots[zoom] : null} station={zoom || 0} />
+      <Showdown
+        open={showdown}
+        onClose={() => {
+          setShowdown(false);
+          try {
+            window.scrollTo(0, 0);
+          } catch {
+            /* ignore */
+          }
+        }}
+        player={player}
+      />
       <ConfettiCanvas />
       <Toast toast={toast} onDismiss={() => setToast(null)} />
     </div>
