@@ -46,7 +46,7 @@ Settings are saved on the host's device. When they differ from the defaults, the
 
 ### Fair play
 
-- **Personal dealer codes (default).** Each Secret Dealer opens the game, goes to ☰ → **Secret Dealer mode** (or "I’m a Secret Dealer" on the welcome screen) and enters the PIN from their dealer card once. For each player they type the player’s name, or scan the name QR shown on the player’s phone, and whisper the 4-digit code shown. That code only works for that player, so passing it around is useless. If your dealers won’t have a phone, switch the host panel to **Same PIN for everyone**.
+- **Dealer PINs.** By default each Secret Dealer has one PIN (on their printed card) that they whisper to players, so no phone is needed. For a stricter game, switch the host panel to **Personal code for each player**. Dealers then open ☰ → **Secret Dealer mode**, type or scan each player’s name, and whisper a code that only works for that player.
 - **Scan-to-trade.** Offer and return codes are also shown as QR codes. The partner taps **Scan their code** instead of typing, and typing still works. Before confirming, each phone previews the new hand ("Pair of Kings → Two Pair · Better hand"). Both phones end with the same **trade receipt**.
 - **Host check at the showdown.** Each showdown screen has a **For the host** QR. In the host panel, **Check hands & rank players** scans them. The host’s phone recomputes each hand from the player’s own shuffled deck, flags anything that doesn’t add up (edited cards, more than one trade), flags players who joined several times on the same phone (a new name means new cards), matches trade receipts in pairs, and ranks everyone by score.
 

@@ -49,7 +49,7 @@ test('French showdown and rankings at narrow widths', async ({ page }) => {
   await page.getByTestId('lang-fr').click();
   await page.getByTestId('name-input').fill('Pépère Gaston');
   await page.getByTestId('join-btn').click();
-  for (const c of ['SNACKS', 'PHOTOS', 'COUCH', dealerCode(0, 'Pépère Gaston'), dealerCode(1, 'Pépère Gaston')]) {
+  for (const c of ['SNACKS', 'PHOTOS', 'COUCH', '1955', '2026']) {
     await page.getByTestId('enter-code-btn').click();
     await page.getByTestId('code-input').fill(c);
     await page.getByTestId('unlock-submit').click();
