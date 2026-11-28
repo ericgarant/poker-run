@@ -2663,6 +2663,7 @@ export default function App() {
   const [scanning, setScanning] = useState(false);
   const toastTimer = useRef(0);
   const urlHandled = useRef(false);
+  const showdownQueued = useRef(false);
 
   const setPlayer = useCallback((next) => {
     const val = typeof next === 'function' ? next(playerRef.current) : next;
@@ -2697,9 +2698,12 @@ export default function App() {
       buzz(50);
       const h = describeHand(p.slots);
       if (h.made) fireConfetti(h.cat >= 4 ? 1.6 : 1);
-      if (p.slots.every(Boolean) && !p.showdownSeen) {
+      if (p.slots.every(Boolean) && !p.showdownSeen && !showdownQueued.current) {
+        // Mark it now so overlapping reveal timers (fast unlocks) can't queue it twice.
+        showdownQueued.current = true;
+        setPlayer((q) => (q ? { ...q, showdownSeen: true } : q));
         setTimeout(() => {
-          setPlayer((q) => (q ? { ...q, showdownSeen: true } : q));
+          showdownQueued.current = false;
           setModal(null);
           setShowdown(true);
         }, 1500);
