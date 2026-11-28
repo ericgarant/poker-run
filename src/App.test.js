@@ -1,0 +1,159 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DEFAULT_CONFIG,
+  HAND_CLASS_COUNT,
+  decodeConfig,
+  decodeSave,
+  describeHand,
+  drawNext,
+  encodeConfig,
+  encodeSave,
+  evaluate5,
+  formatCode,
+  fullDeck,
+  matchStation,
+  newPlayer,
+  offerCode,
+  parseOfferCode,
+  parseReturnCode,
+  returnCode,
+  shuffledDeck,
+} from './App.jsx';
+
+const h = (s) => s.split(' ');
+
+describe('deck', () => {
+  it('is a deterministic permutation of 52 unique cards', () => {
+    const a = shuffledDeck('Grandma Rose');
+    expect(a).toHaveLength(52);
+    expect(new Set(a).size).toBe(52);
+    expect([...a].sort()).toEqual(fullDeck().sort());
+    expect(shuffledDeck('  grandma   ROSE ')).toEqual(a);
+  });
+  it('differs by name and salt', () => {
+    expect(shuffledDeck('Alice')).not.toEqual(shuffledDeck('Bob'));
+    expect(shuffledDeck('Alice', 'X')).not.toEqual(shuffledDeck('Alice', 'Y'));
+  });
+  it('drawNext never repeats held or given cards', () => {
+    const deck = shuffledDeck('Zed');
+    const p = { ...newPlayer('Zed', '🦊'), slots: [deck[1], null, null, null, null], given: [deck[0], deck[2]] };
+    const r = drawNext(p);
+    expect(r.card).toBe(deck[3]);
+    expect(r.deckPos).toBe(4);
+  });
+});
+
+describe('evaluator', () => {
+  it('has the 7,462 distinct hand classes', () => {
+    expect(HAND_CLASS_COUNT).toBe(7462);
+  });
+  it('titles every category', () => {
+    expect(evaluate5(h('AS KS QS JS TS')).title).toBe('Royal Flush');
+    expect(evaluate5(h('AS KS QS JS TS')).score).toBe(9999);
+    expect(evaluate5(h('9H 8H 7H 6H 5H')).title).toBe('Straight Flush, 9 high');
+    expect(evaluate5(h('7C 7D 7H 7S KD')).title).toBe('Four of a Kind, 7s');
+    expect(evaluate5(h('JS JH JD 4C 4S')).title).toBe('Full House, Jacks full of 4s');
+    expect(evaluate5(h('AD JD 8D 6D 2D')).title).toBe('Flush, Ace high');
+    expect(evaluate5(h('TC 9D 8S 7H 6C')).title).toBe('Straight, 10 high');
+    expect(evaluate5(h('AC 2D 3S 4H 5C')).title).toBe('Straight, 5 high');
+    expect(evaluate5(h('8S 8H 8D KC 3S')).title).toBe('Three of a Kind, 8s');
+    expect(evaluate5(h('KH KC 7D 7S 2H')).title).toBe('Two Pair, Kings and 7s');
+    expect(evaluate5(h('QS QD 9C 5H 3D')).title).toBe('Pair of Queens');
+    expect(evaluate5(h('AH JC 8D 5S 2C')).title).toBe('Ace High');
+    expect(evaluate5(h('7H 5C 4D 3S 2C')).score).toBe(0);
+  });
+  it('orders categories and kickers', () => {
+    const order = [
+      '7H 5C 4D 3S 2C',
+      'AH KC QD JS 9C',
+      '2H 2C 3D 4S 5C',
+      'AH AC KD QS JC',
+      '3H 3C 2D 2S 4C',
+      'AH AC KD KS QC',
+      '2H 2C 2D 3S 4C',
+      'AC 2D 3S 4H 5C',
+      'AH KH QH JC TD',
+      '2D 3D 4D 5D 7D',
+      'AD KD QD JD 9D',
+      '2H 2C 2D 3S 3C',
+      'AH AC AD KS KC',
+      '2H 2C 2D 2S 3C',
+      'AC 2C 3C 4C 5C',
+      'KS QS JS TS 9S',
+      'AS KS QS JS TS',
+    ].map((x) => evaluate5(h(x)).score);
+    for (let i = 1; i < order.length; i++) expect(order[i]).toBeGreaterThan(order[i - 1]);
+    expect(evaluate5(h('KH KC 9D 5S 3C')).score).toBeGreaterThan(evaluate5(h('KD KS 9H 5C 2D')).score);
+    expect(evaluate5(h('KH KC 9D 5S 3C')).score).toBe(evaluate5(h('KD KS 9H 5C 3D')).score);
+  });
+});
+
+describe('partial hands', () => {
+  it('labels made hands and draws', () => {
+    expect(describeHand([]).title).toBe('No cards yet');
+    expect(describeHand(['QS', null, 'QD']).title).toBe('Pair of Queens');
+    expect(describeHand(h('KS KD 7C 7H')).title).toBe('Two Pair, Kings and 7s');
+    expect(describeHand(h('8S 8D 8C')).title).toBe('Three of a Kind, 8s');
+    expect(describeHand(h('2H 9H JH KH')).title).toBe('4-Card Flush Draw');
+    expect(describeHand(h('5S 6D 7C 8H')).title).toBe('Open-Ended Straight Draw');
+    expect(describeHand(h('2H 9H JH')).title).toBe('3-Card Flush Draw');
+    expect(describeHand(h('QS 4D')).title).toBe('Queen High');
+  });
+});
+
+describe('trade codes', () => {
+  it('round-trips offer codes and accepts friendly input', () => {
+    const c = offerCode('TD');
+    expect(c).toMatch(/^TD\d$/);
+    expect(parseOfferCode(c)).toBe('TD');
+    expect(parseOfferCode(formatCode(c).toLowerCase())).toBe('TD');
+    expect(parseOfferCode('10D-' + c[2])).toBe('TD');
+    expect(parseOfferCode('10♦' + c[2])).toBe('TD');
+    expect(parseOfferCode('TD' + ((+c[2] + 1) % 10))).toBeNull();
+    expect(parseOfferCode('ZZ1')).toBeNull();
+  });
+  it('binds the return code to the specific offer', () => {
+    const r = returnCode('9C', 'AS');
+    expect(parseReturnCode(r, 'AS')).toBe('9C');
+    // A return code made for one offer only passes for another offer by check-digit chance (~1 in 10).
+    const others = fullDeck().filter((o) => o !== 'AS' && o !== '9C');
+    const hits = others.filter((o) => parseReturnCode(r, o) === '9C').length;
+    expect(hits / others.length).toBeLessThan(0.25);
+  });
+});
+
+describe('save string + config', () => {
+  it('round-trips a hand and rejects tampering', () => {
+    const p = { ...newPlayer('Nana 🌻', '🌻'), slots: ['AS', null, 'TD', null, '2C'], deckPos: 4, given: ['KH'], trade: { used: true, role: 'A' } };
+    const s = encodeSave(p, DEFAULT_CONFIG);
+    expect(s.startsWith('PR1-')).toBe(true);
+    const d = decodeSave(s);
+    expect(d.player.name).toBe('Nana 🌻');
+    expect(d.player.slots).toEqual(p.slots);
+    expect(d.player.given).toEqual(['KH']);
+    expect(d.player.deckPos).toBe(4);
+    expect(d.config).toBeNull();
+    const bad = s.slice(0, 10) + (s[10] === 'A' ? 'B' : 'A') + s.slice(11);
+    expect(decodeSave(bad)).toBeNull();
+    expect(decodeSave('hello')).toBeNull();
+  });
+  it('carries custom config through ?g= and the save string', () => {
+    const cfg = { ...DEFAULT_CONFIG, words: ['PIZZA', 'TACOS', 'BEANS'], pins: ['1111', '2222'], salt: 'XMAS' };
+    const g = encodeConfig(cfg);
+    const back = decodeConfig(g);
+    expect(back.words).toEqual(cfg.words);
+    expect(back.pins).toEqual(cfg.pins);
+    expect(back.salt).toBe('XMAS');
+    expect(decodeConfig('garbage')).toBeNull();
+    const s = encodeSave(newPlayer('A', '🦊'), cfg);
+    expect(decodeSave(s).config.words).toEqual(cfg.words);
+  });
+  it('matches station words case-insensitively and PINs', () => {
+    expect(matchStation(' snacks ', DEFAULT_CONFIG)).toBe(0);
+    expect(matchStation('Photos', DEFAULT_CONFIG)).toBe(1);
+    expect(matchStation('couch', DEFAULT_CONFIG)).toBe(2);
+    expect(matchStation('1955', DEFAULT_CONFIG)).toBe(3);
+    expect(matchStation('2026', DEFAULT_CONFIG)).toBe(4);
+    expect(matchStation('nope', DEFAULT_CONFIG)).toBe(-1);
+  });
+});
