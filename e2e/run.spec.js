@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { dealerCode } from './helpers.js';
 
 async function join(page, name, path = '/') {
   await page.goto(path);
@@ -45,10 +46,10 @@ test('join, unlock all five stations, duplicate guard, showdown', async ({ page 
   await page.getByTestId('enter-code-btn').click();
   await page.getByTestId('station-tile-4').click();
   await expect(page.getByTestId('unlock-modal')).toContainText('best joke');
-  await page.getByTestId('code-input').fill('1955');
+  await page.getByTestId('code-input').fill(dealerCode(0, 'Grandpa Joe'));
   await page.getByTestId('unlock-submit').click();
   await noHorizontalScroll(page);
-  await unlock(page, '2026');
+  await unlock(page, dealerCode(1, 'Grandpa Joe'));
 
   await expect(page.getByTestId('card-count')).toHaveText('5 / 5 cards');
   await expect(page.getByTestId('showdown')).toBeVisible({ timeout: 6000 });
@@ -134,7 +135,7 @@ test('backup in one browser, restore in another', async ({ browser }, testInfo) 
   const p2 = await c2.newPage();
   await join(p1, 'Nana');
   await unlock(p1, 'SNACKS');
-  await unlock(p1, '2026');
+  await unlock(p1, dealerCode(1, 'Nana'));
   const before = await Promise.all([1, 2, 3, 4, 5].map((n) => cardOf(p1, n)));
   await p1.getByTestId('menu-btn').click();
   const save = await p1.getByTestId('save-string').inputValue();

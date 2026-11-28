@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { dealerCode } from './helpers.js';
 
 test('toggle switches the whole game to French and remembers it', async ({ page }) => {
   await page.goto('/');
@@ -22,6 +23,7 @@ test('toggle switches the whole game to French and remembers it', async ({ page 
   await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes');
   await expect(page.getByTestId('best-hand')).toHaveText(/Carte haute/);
 
+  await page.waitForFunction(() => !(history.state && history.state.pokerRunOverlay));
   await page.reload();
   await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes');
 
@@ -47,7 +49,7 @@ test('French showdown and rankings at narrow widths', async ({ page }) => {
   await page.getByTestId('lang-fr').click();
   await page.getByTestId('name-input').fill('Pépère Gaston');
   await page.getByTestId('join-btn').click();
-  for (const c of ['SNACKS', 'PHOTOS', 'COUCH', '1955', '2026']) {
+  for (const c of ['SNACKS', 'PHOTOS', 'COUCH', dealerCode(0, 'Pépère Gaston'), dealerCode(1, 'Pépère Gaston')]) {
     await page.getByTestId('enter-code-btn').click();
     await page.getByTestId('code-input').fill(c);
     await page.getByTestId('unlock-submit').click();

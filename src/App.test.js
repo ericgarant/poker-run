@@ -16,6 +16,13 @@ import {
   _STRINGS,
   cardName,
   codeFromScan,
+  dealerCode,
+  drawNext as draw,
+  qrPayload,
+  readQr,
+  tradeReceipt,
+  verifyHand,
+  MASTER_PIN,
   stationPrompt,
   tr,
   matchStation,
@@ -159,8 +166,13 @@ describe('save string + config', () => {
     expect(matchStation(' snacks ', DEFAULT_CONFIG)).toBe(0);
     expect(matchStation('Photos', DEFAULT_CONFIG)).toBe(1);
     expect(matchStation('couch', DEFAULT_CONFIG)).toBe(2);
-    expect(matchStation('1955', DEFAULT_CONFIG)).toBe(3);
-    expect(matchStation('2026', DEFAULT_CONFIG)).toBe(4);
+    // personal dealer codes (default): the dealer's own PIN no longer unlocks
+    expect(matchStation('1955', DEFAULT_CONFIG, 'Nana')).toBe(MASTER_PIN);
+    expect(matchStation(dealerCode(0, 'Nana', DEFAULT_CONFIG), DEFAULT_CONFIG, 'Nana')).toBe(3);
+    expect(matchStation(dealerCode(1, 'Nana', DEFAULT_CONFIG), DEFAULT_CONFIG, 'Nana')).toBe(4);
+    const shared = { ...DEFAULT_CONFIG, dealerMode: 'shared' };
+    expect(matchStation('1955', shared)).toBe(3);
+    expect(matchStation('2026', shared)).toBe(4);
     expect(matchStation('nope', DEFAULT_CONFIG)).toBe(-1);
   });
 });
@@ -244,5 +256,50 @@ describe('français', () => {
     expect(stationPrompt(DEFAULT_CONFIG, 3, 'en')).toContain('Secret Dealer');
     const custom = { ...DEFAULT_CONFIG, prompts: [...DEFAULT_CONFIG.prompts.slice(0, 3), 'Chante une chanson', DEFAULT_CONFIG.prompts[4]] };
     expect(stationPrompt(custom, 3, 'en')).toBe('Chante une chanson');
+  });
+});
+
+describe('fair play', () => {
+  it('gives each player their own dealer code, ignoring case and accents', () => {
+    const a = dealerCode(0, 'Pépère Gaston', DEFAULT_CONFIG);
+    expect(a).toMatch(/^\d{4}$/);
+    expect(dealerCode(0, '  pepere   GASTON ', DEFAULT_CONFIG)).toBe(a);
+    expect(dealerCode(0, 'Mamie', DEFAULT_CONFIG)).not.toBe(a);
+    expect(dealerCode(1, 'Pépère Gaston', DEFAULT_CONFIG)).not.toBe(a);
+    expect(DEFAULT_CONFIG.pins).not.toContain(a);
+    // someone else's code doesn't unlock for me
+    expect(matchStation(a, DEFAULT_CONFIG, 'Mamie')).toBe(-1);
+  });
+  it('builds matching receipts and reads its own QR payloads', () => {
+    expect(tradeReceipt('QC', '9H')).toMatch(/^[0-9A-Z]{4}$/);
+    expect(tradeReceipt('QC', '9H')).not.toBe(tradeReceipt('9H', 'QC'));
+    expect(readQr('offer', qrPayload('offer', 'QC5'))).toBe('QC5');
+    expect(readQr('return', qrPayload('offer', 'QC5'))).toBeNull();
+    expect(readQr('player', qrPayload('player', 'Nana Rose'))).toBe('Nana Rose');
+    expect(readQr('hand', 'PR1-abc-XY')).toBe('PR1-abc-XY');
+    expect(readQr('offer', 'https://example.com')).toBeNull();
+  });
+  it('verifies genuine hands and catches edited ones', () => {
+    // genuine: 5 draws
+    let p = newPlayer('Zoé', '🦊');
+    for (let i = 0; i < 5; i++) {
+      const r = draw(p);
+      p = { ...p, slots: p.slots.map((c, k) => (k === i ? r.card : c)), deckPos: r.deckPos };
+    }
+    expect(verifyHand(p)).toEqual({ ok: true, problems: [] });
+    // genuine with a trade: gave slot 0, got a card from someone else's deck
+    const gave = p.slots[0];
+    const got = fullDeck().find((c) => !p.slots.includes(c));
+    const traded = { ...p, slots: [got, ...p.slots.slice(1)], given: [gave], trade: { used: true, role: 'A', gave, got } };
+    expect(verifyHand(traded).ok).toBe(true);
+    // edited: swap in a card that was never drawn
+    const fake = fullDeck().find((c) => !p.slots.includes(c) && c !== got);
+    expect(verifyHand({ ...p, slots: [fake, ...p.slots.slice(1)] }).ok).toBe(false);
+    // edited: claim more of the deck than was drawn
+    expect(verifyHand({ ...p, deckPos: 20 }).ok).toBe(false);
+    // two trades
+    expect(verifyHand({ ...traded, given: [gave, p.slots[1]] }).problems).toContain('trades');
+    // different shuffle code -> doesn't add up
+    expect(verifyHand(p, 'OTHER-SALT').ok).toBe(false);
   });
 });

@@ -15,6 +15,7 @@ import {
   Lock,
   LogOut,
   Menu,
+  Minus,
   PartyPopper,
   Printer,
   RotateCcw,
@@ -23,8 +24,11 @@ import {
   Settings,
   Share,
   Share2,
+  ShieldCheck,
   Sparkles,
   SquarePlus,
+  TrendingDown,
+  TrendingUp,
   Trophy,
   Undo2,
   X,
@@ -270,6 +274,71 @@ const STRINGS = {
   promptLbl: ["Reminder shown to players", "Consigne montrée aux joueurs"],
   appTitle: ["Family Poker Run", "Poker Run en famille"],
   dismiss: ["Dismiss", "Fermer"],
+  scanOfferBtn: ["Scan their code", "Scanner son code"],
+  scanReturnBtn: ["Scan their return code", "Scanner son code de retour"],
+  scanMe: ["Or let them scan this", "Ou faites-le scanner"],
+  scanOfferTitle: ["Scan the offer code", "Scanner le code d’offre"],
+  scanReturnTitle: ["Scan the return code", "Scanner le code de retour"],
+  scanCodePrompt: ["Point at the QR code on your partner’s phone", "Pointez vers le code QR sur le téléphone de votre partenaire"],
+  notTradeCode: ["That isn’t a trade code. Try again or type it.", "Ce n’est pas un code d’échange. Réessayez ou tapez-le."],
+  orType: ["…or type it:", "…ou tapez-le :"],
+  previewTitle: ["If you make this swap", "Si vous faites cet échange"],
+  previewGive: ["Without this card", "Sans cette carte"],
+  yourHandNow: ["Your hand now", "Votre main maintenant"],
+  better: ["Better hand", "Meilleure main"],
+  worse: ["Weaker hand", "Main plus faible"],
+  same: ["About the same", "À peu près pareil"],
+  scoreChange: ["Score {a} → {b}", "Score {a} → {b}"],
+  receipt: ["Trade receipt", "Reçu d’échange"],
+  receiptHint: ["Both phones should show the same receipt.", "Les deux téléphones doivent afficher le même reçu."],
+  tradeCompleteHand: ["Trade complete! You got the {card}. Your hand: {hand}", "Échange terminé ! Vous recevez : {card}. Votre main : {hand}"],
+  masterPin: ["That’s the dealer’s own PIN. Ask the Secret Dealer for your personal code.", "C’est le NIP du croupier lui-même. Demandez au croupier secret votre code personnel."],
+  showDealer: ["Show the dealer your name:", "Montrez votre nom au croupier :"],
+  personalCodeHint: ["They’ll give you a code that only works for you.", "Il vous donnera un code qui ne fonctionne que pour vous."],
+  imDealer: ["I’m a Secret Dealer", "Je suis un croupier secret"],
+  dealerTitle: ["Secret Dealer mode", "Mode croupier secret"],
+  dealerSub: ["Give players their personal codes", "Donner aux joueurs leur code personnel"],
+  dealerIntro: ["Enter the PIN printed on your dealer card. Then type each player’s name (or scan it) to get their personal code.", "Entrez le NIP imprimé sur votre carte de croupier. Tapez ensuite le nom de chaque joueur (ou scannez-le) pour obtenir son code personnel."],
+  dealerOwnPin: ["Your dealer PIN", "Votre NIP de croupier"],
+  dealerYouAre: ["You are Secret Dealer {n}", "Vous êtes le croupier secret {n}"],
+  scanPlayer: ["Scan the player’s name", "Scanner le nom du joueur"],
+  scanPlayerPrompt: ["Point at the QR code on the player’s phone", "Pointez vers le code QR sur le téléphone du joueur"],
+  notPlayerCode: ["That isn’t a player’s name code.", "Ce n’est pas le code d’un nom de joueur."],
+  typeNameInstead: ["Type the name instead", "Taper le nom plutôt"],
+  playerNameLbl: ["Player’s name", "Nom du joueur"],
+  nameExactly: ["Spell it like on their phone. Capitals and accents don’t matter.", "Écrivez-le comme sur son téléphone. Majuscules et accents ne comptent pas."],
+  codeFor: ["Code for {name}", "Code pour {name}"],
+  whisperCode: ["Whisper it to them. It only works on their phone.", "Chuchotez-le-lui. Il ne fonctionne que sur son téléphone."],
+  nextPlayer: ["Next player", "Joueur suivant"],
+  dealerLock: ["Lock Dealer mode", "Verrouiller le mode croupier"],
+  dealerShared: ["This party uses one PIN for everyone: just whisper the PIN on your dealer card.", "Cette fête utilise un seul NIP pour tout le monde : chuchotez simplement le NIP de votre carte de croupier."],
+  dealerHowTo: ["Give each player their own code: open the game → ☰ → Secret Dealer mode, enter the PIN below once, then type the player’s name or scan it.", "Donnez à chaque joueur son propre code : ouvrez le jeu → ☰ → Mode croupier secret, entrez une fois le NIP ci-dessous, puis tapez le nom du joueur ou scannez-le."],
+  keepPinSecret: ["Keep this PIN to yourself: players need their personal code, not this PIN.", "Gardez ce NIP pour vous : les joueurs ont besoin de leur code personnel, pas de ce NIP."],
+  dealerModeLbl: ["How dealers give codes", "Comment les croupiers donnent les codes"],
+  dealerModePersonal: ["Personal code for each player (recommended)", "Code personnel pour chaque joueur (recommandé)"],
+  dealerModePersonalSub: ["Dealers use Secret Dealer mode on their phone. Codes can’t be passed around.", "Les croupiers utilisent le mode croupier sur leur téléphone. Les codes ne peuvent pas circuler."],
+  dealerModeShared: ["Same PIN for everyone", "Même NIP pour tout le monde"],
+  dealerModeSharedSub: ["Simpler, no phone needed for dealers, but easy to share.", "Plus simple, les croupiers n’ont pas besoin de téléphone, mais facile à partager."],
+  proofTitle: ["For the host", "Pour l’hôte"],
+  proofHint: ["The host scans this to check your hand.", "L’hôte scanne ceci pour vérifier votre main."],
+  checkTitle: ["Check hands & rank players", "Vérifier les mains et classer"],
+  checkIntro: ["At the showdown, scan each player’s “For the host” QR code. The game re-checks their cards, matches trade receipts, and ranks everyone.", "À l’abattage, scannez le code QR « Pour l’hôte » de chaque joueur. Le jeu revérifie ses cartes, jumelle les reçus d’échange et classe tout le monde."],
+  checkScan: ["Scan a player’s hand", "Scanner la main d’un joueur"],
+  checkScanPrompt: ["Point at the “For the host” QR code on the showdown screen", "Pointez vers le code QR « Pour l’hôte » à l’écran d’abattage"],
+  notHandCode: ["That isn’t a hand code. Scan the “For the host” QR.", "Ce n’est pas un code de main. Scannez le code QR « Pour l’hôte »."],
+  checkPaste: ["…or paste a hand code", "…ou collez un code de main"],
+  checkAdd: ["Add", "Ajouter"],
+  badHand: ["That hand code isn’t valid.", "Ce code de main n’est pas valide."],
+  checkOk: ["Cards check out", "Cartes vérifiées"],
+  checkBad: ["Cards don’t add up: these aren’t the cards this name would draw", "Les cartes ne concordent pas : ce ne sont pas les cartes que ce nom aurait tirées"],
+  checkJoins: ["Joined {n} times on this phone (new name = new cards?)", "Inscrit {n} fois sur ce téléphone (nouveau nom = nouvelles cartes ?)"],
+  checkTradeWaiting: ["Traded: scan the trade partner to match the receipt", "Échange : scannez le partenaire pour jumeler le reçu"],
+  checkTradeOk: ["Trade matched with {name} ✓", "Échange jumelé avec {name} ✓"],
+  checkTradeBad: ["Trade receipt doesn’t match (traded more than once?)", "Le reçu d’échange ne concorde pas (plus d’un échange ?)"],
+  checkClear: ["Clear the list", "Vider la liste"],
+  checkClearConfirm: ["Tap again to clear", "Appuyez de nouveau pour vider"],
+  dealerWrongPin: ["That isn’t a dealer PIN. Check your dealer card.", "Ce n’est pas un NIP de croupier. Vérifiez votre carte de croupier."],
+  dealerCodeLbl: ["Your code from Dealer {n}", "Votre code du croupier {n}"],
 };
 
 export const _STRINGS = STRINGS; // for tests
@@ -361,6 +430,7 @@ export const DEFAULT_CONFIG = {
   prompts: DEFAULT_TEXT.prompts.en,
   salt: DEFAULT_SALT,
   baseUrl: '',
+  dealerMode: 'personal', // 'personal' = each player gets their own dealer code; 'shared' = one PIN for everyone
 };
 
 export function cyrb128(str) {
@@ -721,12 +791,14 @@ export function isCustomConfig(cfg) {
     cfg.words.join('|') !== DEFAULT_CONFIG.words.join('|') ||
     cfg.pins.join('|') !== DEFAULT_CONFIG.pins.join('|') ||
     cfg.salt !== DEFAULT_CONFIG.salt ||
+    (cfg.dealerMode || 'personal') !== DEFAULT_CONFIG.dealerMode ||
     cfg.prompts[3] !== DEFAULT_CONFIG.prompts[3] ||
     cfg.prompts[4] !== DEFAULT_CONFIG.prompts[4]
   );
 }
 export function encodeConfig(cfg) {
   const o = { w: cfg.words, p: cfg.pins, s: cfg.salt };
+  if (cfg.dealerMode === 'shared') o.m = 's';
   if (cfg.prompts[3] !== DEFAULT_CONFIG.prompts[3] || cfg.prompts[4] !== DEFAULT_CONFIG.prompts[4])
     o.d = [cfg.prompts[3], cfg.prompts[4]];
   return bytesToB64u(xorBytes(new TextEncoder().encode(JSON.stringify(o))));
@@ -742,7 +814,7 @@ export function decodeConfig(str, base = DEFAULT_CONFIG) {
       prompts[3] = String(o.d[0]);
       prompts[4] = String(o.d[1]);
     }
-    return { words: o.w.map(String), pins: o.p.map(String), salt: String(o.s || DEFAULT_SALT), prompts };
+    return { words: o.w.map(String), pins: o.p.map(String), salt: String(o.s || DEFAULT_SALT), prompts, dealerMode: o.m === 's' ? 'shared' : 'personal' };
   } catch {
     return null;
   }
@@ -753,13 +825,19 @@ export function decodeConfig(str, base = DEFAULT_CONFIG) {
 export function normalizeWord(s) {
   return String(s || '').trim().toUpperCase().replace(/\s+/g, '');
 }
-/** Returns station index 0–4, or -1. */
-export function matchStation(input, cfg) {
+export const MASTER_PIN = -2;
+/** Returns station index 0–4, -1 for no match, or MASTER_PIN when a dealer's own PIN is typed in personal mode. */
+export function matchStation(input, cfg, playerName = '') {
   const w = normalizeWord(input);
   if (!w) return -1;
   for (let i = 0; i < 3; i++) if (w === normalizeWord(cfg.words[i])) return i;
   if (/^\d{4}$/.test(w)) {
-    for (let j = 0; j < 2; j++) if (w === cfg.pins[j]) return 3 + j;
+    if (cfg.dealerMode === 'shared') {
+      for (let j = 0; j < 2; j++) if (w === cfg.pins[j]) return 3 + j;
+    } else {
+      if (playerName) for (let j = 0; j < 2; j++) if (w === dealerCode(j, playerName, cfg)) return 3 + j;
+      if (cfg.pins.includes(w)) return MASTER_PIN;
+    }
   }
   return -1;
 }
@@ -782,6 +860,82 @@ export function codeFromScan(text) {
   }
   const w = normalizeWord(t);
   return /^[A-Z0-9]{2,16}$/.test(w) ? { code: w, g: null } : null;
+}
+
+/* ---------- Fair play: dealer codes, trade receipts, QR payloads, hand check ---------- */
+
+/** Name as the dealer might type it: case, spaces and accents don't matter ("Pépère" = "pepere"). */
+export function dealerName(name) {
+  return normalizeName(name)
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
+}
+/** A dealer's personal 4-digit code for one player (never equal to the dealer's own PIN). */
+export function dealerCode(j, name, cfg) {
+  let n = cyrb128(`DEALER|${j}|${dealerName(name)}|${cfg.pins[j]}|${cfg.salt}`)[3] % 10000;
+  let code = String(n).padStart(4, '0');
+  while (cfg.pins.includes(code)) {
+    n = (n + 1) % 10000;
+    code = String(n).padStart(4, '0');
+  }
+  return code;
+}
+/** Short code both trading phones show; the host matches them in pairs. */
+export function tradeReceipt(offeredCard, returnedCard) {
+  return cyrb128(`RECEIPT|${offeredCard}|${returnedCard}`)[0].toString(36).toUpperCase().padStart(4, '0').slice(-4);
+}
+
+const QR_PREFIX = { offer: 'POKERRUN-OFFER:', return: 'POKERRUN-RETURN:', player: 'POKERRUN-PLAYER:', hand: 'POKERRUN-HAND:' };
+export function qrPayload(kind, value) {
+  return QR_PREFIX[kind] + value;
+}
+/** Read one of our QR payloads; returns the value or null. Also accepts a bare value for codes. */
+export function readQr(kind, text) {
+  const t = String(text || '').trim();
+  if (t.startsWith(QR_PREFIX[kind])) return t.slice(QR_PREFIX[kind].length);
+  if (kind === 'hand' && /^PR1-/i.test(t)) return t;
+  if ((kind === 'offer' || kind === 'return') && /^[0-9A-Z]{2,3}[-\s]?\d$/i.test(t)) return t;
+  return null;
+}
+
+/**
+ * Recompute a hand from the player's own shuffled deck. Every card must have been drawn in
+ * order (no gaps, no cards past deckPos) apart from the one card received in a trade.
+ */
+export function verifyHand(p, salt = DEFAULT_SALT) {
+  const problems = [];
+  const deck = shuffledDeck(p.name, salt);
+  const pos = Number(p.deckPos) || 0;
+  const t = p.trade || {};
+  const tradedIn = t.used ? t.got : null;
+  const given = p.given || [];
+  const slots = (p.slots || []).filter(Boolean);
+  if (pos < 0 || pos > 52) problems.push('deck');
+  const early = new Set(deck.slice(0, pos));
+  const drawn = new Set();
+  let tradedSeen = false;
+  for (const c of slots) {
+    if (tradedIn && c === tradedIn && !tradedSeen) {
+      tradedSeen = true;
+      continue;
+    }
+    if (!early.has(c)) problems.push('cards');
+    drawn.add(c);
+  }
+  for (const c of given) {
+    if (!early.has(c)) problems.push('cards');
+    drawn.add(c);
+  }
+  if (given.length > 1) problems.push('trades');
+  if (tradedIn && !tradedSeen) problems.push('cards');
+  for (const c of deck.slice(0, pos)) {
+    if (!drawn.has(c) && c !== tradedIn) {
+      problems.push('cards');
+      break;
+    }
+  }
+  if (new Set(slots).size !== slots.length) problems.push('cards');
+  return { ok: problems.length === 0, problems: [...new Set(problems)] };
 }
 
 /* ---------- Backup / restore save string ---------- */
@@ -808,8 +962,9 @@ export function encodeSave(player, cfg) {
     s: player.slots.map((c) => c || '--').join(''),
     p: player.deckPos,
     g: (player.given || []).join(''),
-    t: player.trade,
+    t: player.trade && player.trade.before ? { ...player.trade, before: undefined } : player.trade,
   };
+  if (player.joinNo > 1) o.j = player.joinNo;
   if (cfg && isCustomConfig(cfg)) o.c = encodeConfig(cfg);
   const body = bytesToB64u(new TextEncoder().encode(JSON.stringify(o)));
   return `PR1-${body}-${chk(body)}`;
@@ -837,6 +992,7 @@ export function decodeSave(str) {
       given: given.filter((c) => valid.has(c)),
       trade: o.t && typeof o.t === 'object' ? o.t : { used: false },
       showdownSeen: slots.every(Boolean),
+      joinNo: Number(o.j) || 1,
     };
     return { player, config: o.c ? decodeConfig(o.c) : null };
   } catch {
@@ -853,6 +1009,7 @@ const KEY_CONFIG = 'pokerrun.config.v1';
 const KEY_PENDING = 'pokerrun.pendingCode';
 const KEY_BANNER = 'pokerrun.bannerHidden';
 const KEY_LANG = 'pokerrun.lang';
+const KEY_JOINS = 'pokerrun.joins';
 
 const store = (() => {
   let ok = false;
@@ -1255,75 +1412,56 @@ function ConfettiCanvas() {
 }
 
 /**
- * Lets the phone's Back button / iOS swipe-back close an overlay instead of leaving the game.
- * Each open overlay pushes one history entry. Back pops it and closes the overlay; closing from
- * the UI (X, Escape, Done) pops our own entry too, so later Back presses still behave.
+ * One hook for every overlay (sheet, showdown, scanner):
+ * - Back button / iOS swipe-back closes the TOP overlay instead of leaving the game
+ *   (all open overlays share one history entry; closing from the UI pops it again),
+ * - focus moves in, Tab stays inside, Escape closes the top overlay, focus is restored.
  */
-let suppressPopUntil = 0; // ignore the popstate caused by our own history.back()
-let overlayCount = 0; // all open overlays share one history entry
-function useBackToClose(open, onClose) {
+const overlayStack = [];
+let selfPops = 0; // popstates caused by our own history.back(), to ignore exactly once each
+let popListening = false;
+function listenForBack() {
+  if (popListening) return;
+  popListening = true;
+  // One listener for the whole app: Back closes only the top overlay.
+  window.addEventListener('popstate', () => {
+    if (selfPops > 0) {
+      selfPops -= 1;
+      return;
+    }
+    const top = overlayStack[overlayStack.length - 1];
+    if (top) top.onBack();
+  });
+}
+function useOverlay(open, onClose, rootRef, initialRef) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
     if (!open) return undefined;
-    overlayCount += 1;
+    listenForBack();
+    let closedByBack = false;
+    const token = {
+      onBack: () => {
+        closedByBack = true;
+        if (closeRef.current) closeRef.current();
+      },
+    };
+    overlayStack.push(token);
+    const isTop = () => overlayStack[overlayStack.length - 1] === token;
     try {
       if (!(window.history.state && window.history.state.pokerRunOverlay)) window.history.pushState({ pokerRunOverlay: true }, '');
     } catch {
       /* ignore */
     }
-    let closedByBack = false;
-    const onPop = () => {
-      if (performance.now() < suppressPopUntil) return;
-      closedByBack = true;
-      if (closeRef.current) closeRef.current();
-    };
-    window.addEventListener('popstate', onPop);
-    return () => {
-      window.removeEventListener('popstate', onPop);
-      overlayCount -= 1;
-      if (closedByBack) return;
-      // Wait a tick: if another overlay opened in the same update (e.g. scanner → code sheet), keep the entry for it.
-      setTimeout(() => {
-        if (overlayCount === 0 && window.history.state && window.history.state.pokerRunOverlay) {
-          suppressPopUntil = performance.now() + 400;
-          window.history.back();
-        }
-      }, 0);
-    };
-  }, [open]);
-}
-
-/** Stop the page behind an overlay from scrolling (html *and* body, for iOS). */
-function useScrollLock(open) {
-  useEffect(() => {
-    if (!open) return undefined;
-    const h = document.documentElement.style.overflow;
-    const b = document.body.style.overflow;
-    document.documentElement.style.overflow = 'hidden';
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.documentElement.style.overflow = h;
-      document.body.style.overflow = b;
-    };
-  }, [open]);
-}
-
-/** Move focus into a dialog, keep Tab inside it, close on Escape, restore focus afterwards. */
-function useDialogFocus(open, ref, onClose, initialRef) {
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-  useEffect(() => {
-    if (!open) return undefined;
     const prev = document.activeElement;
-    const el = ref.current;
+    const el = rootRef && rootRef.current;
     const first = initialRef && initialRef.current;
     // Don't auto-focus text inputs (that would pop the phone keyboard unasked).
-    (first || el) && (first || el).focus({ preventScroll: true });
+    if (first || el) (first || el).focus({ preventScroll: true });
     const onKey = (e) => {
-      if (e.key === 'Escape' && closeRef.current) {
-        e.stopPropagation();
-        closeRef.current();
+      if (!isTop()) return;
+      if (e.key === 'Escape') {
+        if (closeRef.current) closeRef.current();
         return;
       }
       if (e.key !== 'Tab' || !el) return;
@@ -1344,9 +1482,45 @@ function useDialogFocus(open, ref, onClose, initialRef) {
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
+      const i = overlayStack.indexOf(token);
+      if (i >= 0) overlayStack.splice(i, 1);
       if (prev && prev.focus && document.contains(prev)) prev.focus({ preventScroll: true });
+      if (closedByBack) {
+        // Back used up the shared entry: re-arm it for any overlay still open underneath.
+        if (overlayStack.length) {
+          try {
+            window.history.pushState({ pokerRunOverlay: true }, '');
+          } catch {
+            /* ignore */
+          }
+        }
+        return;
+      }
+      // Wait a tick: if another overlay opened in the same update (e.g. scanner → code sheet), keep the entry for it.
+      setTimeout(() => {
+        if (overlayStack.length === 0 && window.history.state && window.history.state.pokerRunOverlay) {
+          selfPops += 1;
+          window.history.back();
+        }
+      }, 0);
     };
-  }, [open, ref, initialRef]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+}
+
+/** Stop the page behind an overlay from scrolling (html *and* body, for iOS). */
+function useScrollLock(open) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const h = document.documentElement.style.overflow;
+    const b = document.body.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.documentElement.style.overflow = h;
+      document.body.style.overflow = b;
+    };
+  }, [open]);
 }
 
 /** Keep a focused field visible above the on-screen keyboard. */
@@ -1365,8 +1539,7 @@ function keepFieldVisible(e) {
 function Modal({ open, onClose, title, icon, children, testId }) {
   const panelRef = useRef(null);
   useScrollLock(open);
-  useBackToClose(open, onClose);
-  useDialogFocus(open, panelRef, onClose);
+  useOverlay(open, onClose, panelRef);
   if (!open) return null;
   return (
     <div
@@ -1499,7 +1672,7 @@ function Toast({ toast, onDismiss }) {
 
 const AVATARS = ['🦊', '🐼', '🐸', '🦄', '🐙', '🦁', '🐯', '🐨', '🐵', '🐧', '🦖', '🐢', '🐝', '🦋', '🌻', '🍕', '🚀', '⭐', '🎩', '👑'];
 
-function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall, onRestore, lang, onLang }) {
+function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall, onRestore, lang, onLang, onDealer }) {
   const [name, setName] = useState('');
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [avatar, setAvatar] = useState('🦊');
@@ -1583,6 +1756,14 @@ function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall, on
         <div className="mt-2 pb-2 flex flex-col items-center gap-2">
           <button className="w-full min-h-[48px] underline text-ivory-100/90 font-semibold" onClick={() => setRestoreOpen(true)} data-testid="welcome-restore">
             {tr('restoreLink')}
+          </button>
+          <button
+            onClick={onDealer}
+            className="w-full min-h-[48px] flex items-center justify-center gap-2 underline text-ivory-100/90 font-semibold"
+            data-testid="welcome-dealer"
+          >
+            <KeyRound className="w-5 h-5 text-gold-300 shrink-0" />
+            {tr('imDealer')}
           </button>
           {!install.installed && (
             <button
@@ -1761,6 +1942,9 @@ function UnlockModal({ open, onClose, player, config, onSubmit }) {
       onClose();
     } else if (r.status === 'dup') {
       setMsg({ tone: 'info', text: tr('already', { n: r.station + 1 }) });
+    } else if (r.status === 'master') {
+      setMsg({ tone: 'bad', text: tr('masterPin') });
+      setShakeKey((k) => k + 1);
     } else {
       setMsg({ tone: 'bad', text: focusDealer !== null ? tr('notQuitePin') : tr('notQuite') });
       setShakeKey((k) => k + 1);
@@ -1772,7 +1956,7 @@ function UnlockModal({ open, onClose, player, config, onSubmit }) {
     <Modal open={open} onClose={onClose} title={tr('unlockTitle')} icon={<KeyRound className="w-6 h-6 text-gold-300" />} testId="unlock-modal">
       <form onSubmit={submit} className="space-y-3">
         <label className="block">
-          <span className="block font-bold text-lg mb-2">{isPinMode ? tr('dealerPin', { n: focusDealer - 2 }) : tr('enterCode')}</span>
+          <span className="block font-bold text-lg mb-2">{isPinMode ? tr(config.dealerMode === 'shared' ? 'dealerPin' : 'dealerCodeLbl', { n: focusDealer - 2 }) : tr('enterCode')}</span>
           <div key={shakeKey} className={shakeKey ? 'shake' : ''}>
             {isPinMode ? (
               <input
@@ -1806,6 +1990,16 @@ function UnlockModal({ open, onClose, player, config, onSubmit }) {
             )}
           </div>
         </label>
+        {isPinMode && config.dealerMode !== 'shared' && (
+          <div className="rounded-2xl bg-ivory-50 text-ink p-3 flex items-center gap-3" data-testid="dealer-badge">
+            <QRCodeSVG text={qrPayload('player', player.name)} className="w-24 h-24 shrink-0" />
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-felt-700">{tr('showDealer')}</div>
+              <div className="font-display font-black text-2xl leading-tight break-words">{player.name}</div>
+              <div className="text-sm text-ink/75">{tr('personalCodeHint')}</div>
+            </div>
+          </div>
+        )}
         {msg && (
           <p ref={msgRef} role="alert" className={`rounded-xl px-3 py-2 font-bold ${msg.tone === 'bad' ? 'bg-red-800 border border-red-300/60' : 'bg-gold-400/20 text-gold-300'}`} data-testid="unlock-msg">
             {msg.text}
@@ -1890,7 +2084,7 @@ function CardPicker({ player, selected, onSelect, testPrefix = 'pick' }) {
   );
 }
 
-function BigCode({ code, label, testId, card }) {
+function BigCode({ code, label, testId, card, qr, qrLabel }) {
   return (
     <div className="rounded-3xl bg-ivory-50 text-ink px-4 py-3 text-center ring-4 ring-gold-400">
       <div className="text-sm uppercase tracking-[0.18em] font-bold text-felt-700">{label}</div>
@@ -1904,6 +2098,57 @@ function BigCode({ code, label, testId, card }) {
           {formatCode(code)}
         </div>
       </div>
+      {qr && (
+        <div className="mt-2 flex flex-col items-center">
+          <QRCodeSVG text={qr} className="w-40 h-40" />
+          {qrLabel && <div className="mt-1 text-sm font-bold text-felt-700">{qrLabel}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Rough strength for comparing hands of the same size (score when complete, category otherwise). */
+function handStrength(slots) {
+  const h = describeHand(slots);
+  if (h.score != null) return 100 + h.score / 100;
+  // Same kind of partial hand: the higher cards win (e.g. King High beats 5 High).
+  const ranks = slots.filter(Boolean).map((c) => parseCard(c).r).sort((a, b) => b - a);
+  return h.cat + ranks.reduce((n, r, i) => n + r / 15 ** (i + 1), 0) / 2;
+}
+
+/** "Pair of Kings → Two Pair · Better hand" preview shown before a swap. */
+function HandDelta({ before, after, title, compare = true }) {
+  const b = describeHand(before);
+  const a = describeHand(after);
+  const dir = Math.sign(handStrength(after) - handStrength(before));
+  const tone = dir > 0 ? 'text-gold-300' : dir < 0 ? 'text-red-200' : 'text-ivory-100/90';
+  const Icon = dir > 0 ? TrendingUp : dir < 0 ? TrendingDown : Minus;
+  return (
+    <div className="rounded-2xl bg-felt-950/60 border border-white/25 p-3" data-testid="trade-preview">
+      <div className="text-sm uppercase tracking-[0.18em] font-bold text-gold-300">{title}</div>
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-lg font-bold leading-tight">
+        <span className="text-ivory-100/90">{b.title}</span>
+        <ChevronRight className="w-5 h-5 shrink-0 text-gold-300" aria-hidden="true" />
+        <span data-testid="preview-after">{a.title}</span>
+      </div>
+      {b.score != null && a.score != null && <div className="text-sm text-ivory-100/90">{tr('scoreChange', { a: b.score, b: a.score })}</div>}
+      {compare && (
+        <div className={`mt-1 flex items-center gap-1.5 font-bold ${tone}`} data-testid="preview-verdict">
+          <Icon className="w-5 h-5" aria-hidden="true" /> {dir > 0 ? tr('better') : dir < 0 ? tr('worse') : tr('same')}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Receipt({ code }) {
+  if (!code) return null;
+  return (
+    <div className="rounded-2xl bg-white/5 border border-white/25 p-3 text-center" data-testid="trade-receipt">
+      <div className="text-sm uppercase tracking-[0.18em] font-bold text-gold-300">{tr('receipt')}</div>
+      <div className="font-sans font-black text-3xl tracking-[0.2em] tabular-nums">{code}</div>
+      <div className="text-sm text-ivory-100/90">{tr('receiptHint')}</div>
     </div>
   );
 }
@@ -1918,6 +2163,7 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
   const [incoming, setIncoming] = useState(null);
   const [undoArm, setUndoArm] = useState(false);
   const [cancelArm, setCancelArm] = useState(false);
+  const [scanKind, setScanKind] = useState(null); // 'offer' | 'return' | null
 
   useEffect(() => {
     if (open) {
@@ -1928,6 +2174,7 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
       setIncoming(null);
       setUndoArm(false);
       setCancelArm(false);
+      setScanKind(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -1937,6 +2184,31 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
     setSel(null);
     setInput('');
     setErr('');
+  };
+
+  /** Player A finishes the swap with Player B's return code (typed or scanned). */
+  const completeWith = (raw) => {
+    if (!t.offer) return;
+    const got = parseReturnCode(raw, t.offer.card);
+    if (!got) {
+      setErr(tr('returnMismatch'));
+      return;
+    }
+    if (player.slots.some((c, i) => c === got && i !== t.offer.slot)) {
+      setErr(tr('alreadyHold', { card: cardName(got) }));
+      return;
+    }
+    const slot = t.offer.slot;
+    const after = player.slots.map((c, i) => (i === slot ? got : c));
+    setPlayer((p) => ({
+      ...p,
+      slots: p.slots.map((c, i) => (i === slot ? got : c)),
+      given: [...(p.given || []), t.offer.card],
+      trade: { used: true, role: 'A', gave: t.offer.card, got, receipt: tradeReceipt(t.offer.card, got), before: player.slots },
+    }));
+    onCardChanged(slot);
+    notify(tr('tradeCompleteHand', { card: cardName(got), hand: describeHand(after).title }));
+    go('used');
   };
 
   const codeInput = (props) => (
@@ -1955,6 +2227,7 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
       {...props}
     />
   );
+  const errBox = err && <p role="alert" className="rounded-xl px-3 py-2 bg-red-800 border border-red-300/60 font-bold">{err}</p>;
 
   let body = null;
   if (mode === 'menu') {
@@ -1962,9 +2235,12 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
       <div className="space-y-4">
         <p className="text-lg text-ivory-100/90"><Rich text={tr('tradeIntro')} /></p>
         <ol className="space-y-2 text-ivory-100/90">
-          <li className="flex gap-3"><span className="w-8 h-8 shrink-0 rounded-full bg-gold-400 text-felt-950 font-black flex items-center justify-center">1</span><span><Rich text={tr('step1')} /></span></li>
-          <li className="flex gap-3"><span className="w-8 h-8 shrink-0 rounded-full bg-gold-400 text-felt-950 font-black flex items-center justify-center">2</span><span><Rich text={tr('step2')} /></span></li>
-          <li className="flex gap-3"><span className="w-8 h-8 shrink-0 rounded-full bg-gold-400 text-felt-950 font-black flex items-center justify-center">3</span><span><Rich text={tr('step3')} /></span></li>
+          {['step1', 'step2', 'step3'].map((k, i) => (
+            <li key={k} className="flex gap-3">
+              <span className="w-8 h-8 shrink-0 rounded-full bg-gold-400 text-felt-950 font-black flex items-center justify-center">{i + 1}</span>
+              <span><Rich text={tr(k)} /></span>
+            </li>
+          ))}
         </ol>
         <BigButton onClick={() => go('offer-pick')} testId="offer-btn">
           <Share2 className="w-5 h-5" /> {tr('offerBtn')}
@@ -1979,7 +2255,9 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
       <div className="space-y-4">
         <p className="text-lg"><Rich text={tr('pickGive')} /></p>
         <CardPicker player={player} selected={sel} onSelect={setSel} testPrefix="offer-pick" />
-        {sel !== null && <p className="text-center text-gold-300 font-bold">{tr('offering', { card: cardName(player.slots[sel]) })}</p>}
+        {sel !== null && (
+          <HandDelta title={tr('previewGive')} before={player.slots} after={player.slots.map((c, i) => (i === sel ? null : c))} compare={false} />
+        )}
         <BigButton
           disabled={sel === null}
           testId="create-offer"
@@ -1995,43 +2273,33 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
       </div>
     );
   } else if (mode === 'offer-show' && t.offer) {
-    const complete = (e) => {
-      e.preventDefault();
-      const got = parseReturnCode(input, t.offer.card);
-      if (!got) {
-        setErr(tr('returnMismatch'));
-        return;
-      }
-      if (player.slots.some((c, i) => c === got && i !== t.offer.slot)) {
-        setErr(tr('alreadyHold', { card: cardName(got) }));
-        return;
-      }
-      const slot = t.offer.slot;
-      setPlayer((p) => ({
-        ...p,
-        slots: p.slots.map((c, i) => (i === slot ? got : c)),
-        given: [...(p.given || []), t.offer.card],
-        trade: { used: true, role: 'A', gave: t.offer.card, got },
-      }));
-      onCardChanged(slot);
-      notify(tr('tradeComplete', { card: cardName(got) }));
-      onClose();
-    };
     body = (
       <div className="space-y-4">
-        <BigCode code={t.offer.code} label={tr('yourOffer')} testId="offer-code" card={t.offer.card} />
+        <BigCode code={t.offer.code} label={tr('yourOffer')} testId="offer-code" card={t.offer.card} qr={qrPayload('offer', t.offer.code)} qrLabel={tr('scanMe')} />
         <p className="text-center text-xl font-bold">{tr('showCode')}</p>
         <p className="text-center text-sm text-ivory-100/90">{tr('tradeCodeNote')}</p>
-        <form onSubmit={complete} className="space-y-3 rounded-2xl bg-white/5 border border-white/15 p-3">
-          <label className="block">
-            <span className="block font-bold text-lg mb-2">{tr('step3Label')}</span>
-            {codeInput({ 'data-testid': 'return-input', enterKeyHint: 'done', 'aria-label': tr('returnAria') })}
-          </label>
-          {err && <p role="alert" className="rounded-xl px-3 py-2 bg-red-800 border border-red-300/60 font-bold">{err}</p>}
-          <BigButton type="submit" disabled={normalizeCodeInput(input).length < 3} testId="complete-swap">
-            <Check className="w-5 h-5" /> {tr('completeSwap')}
+        <div className="space-y-3 rounded-2xl bg-white/5 border border-white/25 p-3">
+          <div className="font-bold text-lg">{tr('step3Label')}</div>
+          <BigButton variant="ivory" onClick={() => setScanKind('return')} testId="scan-return">
+            <ScanLine className="w-5 h-5" /> {tr('scanReturnBtn')}
           </BigButton>
-        </form>
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              completeWith(input);
+            }}
+          >
+            <label className="block">
+              <span className="block text-sm font-bold text-ivory-100/90 mb-1">{tr('orType')}</span>
+              {codeInput({ 'data-testid': 'return-input', enterKeyHint: 'done', 'aria-label': tr('returnAria') })}
+            </label>
+            {errBox}
+            <BigButton type="submit" disabled={normalizeCodeInput(input).length < 3} testId="complete-swap">
+              <Check className="w-5 h-5" /> {tr('completeSwap')}
+            </BigButton>
+          </form>
+        </div>
         <p className="text-sm text-ivory-100/90">{tr('bothOffered')}</p>
         <button
           className={`w-full min-h-[48px] rounded-xl font-bold ${cancelArm ? 'bg-red-800 text-white' : 'underline text-ivory-100/90'}`}
@@ -2055,9 +2323,12 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
     const dup = card && player.slots.includes(card);
     body = (
       <div className="space-y-4">
+        <BigButton variant="ivory" onClick={() => setScanKind('offer')} testId="scan-offer">
+          <ScanLine className="w-5 h-5" /> {tr('scanOfferBtn')}
+        </BigButton>
         <label className="block">
           <span className="block font-bold text-lg mb-2">{tr('typeOffer')}</span>
-          {codeInput({ 'data-testid': 'offer-input', enterKeyHint: 'next', 'aria-label': tr('offerAria'), autoFocus: true })}
+          {codeInput({ 'data-testid': 'offer-input', enterKeyHint: 'next', 'aria-label': tr('offerAria') })}
         </label>
         {card ? (
           <div className="pop-in flex flex-col items-center gap-2">
@@ -2091,6 +2362,7 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
           <p><Rich text={tr('willReceive', { card: cardName(incoming) })} /></p>
         </div>
         <CardPicker player={player} selected={sel} onSelect={setSel} testPrefix="accept-pick" />
+        {sel !== null && <HandDelta title={tr('previewTitle')} before={player.slots} after={player.slots.map((c, i) => (i === sel ? incoming : c))} />}
         <BigButton
           disabled={sel === null}
           testId="confirm-swap"
@@ -2102,7 +2374,7 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
               ...p,
               slots: p.slots.map((c, i) => (i === slot ? incoming : c)),
               given: [...(p.given || []), gave],
-              trade: { used: true, role: 'B', got: incoming, gave, slot, returnCode: code },
+              trade: { used: true, role: 'B', got: incoming, gave, slot, returnCode: code, receipt: tradeReceipt(incoming, gave), before: player.slots },
             }));
             onCardChanged(slot);
             go('accept-done');
@@ -2117,13 +2389,10 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
     body = (
       <div className="space-y-4">
         <p className="text-center text-xl font-bold text-gold-300">{tr('swapDone')}</p>
-        <BigCode code={t.returnCode} label={tr('yourReturn')} testId="return-code" card={t.gave} />
+        <BigCode code={t.returnCode} label={tr('yourReturn')} testId="return-code" card={t.gave} qr={qrPayload('return', t.returnCode)} qrLabel={tr('scanMe')} />
         <p className="text-center text-xl font-bold">{tr('showReturn')}</p>
-        <div className="flex items-center justify-center gap-4">
-          <div className="text-center"><div className="w-12 aspect-[5/7] mx-auto"><CardFace card={t.gave} size="xs" /></div><div className="text-sm font-bold mt-1">{tr('gave')}</div></div>
-          <ArrowLeftRight className="w-6 h-6 text-gold-300" />
-          <div className="text-center"><div className="w-12 aspect-[5/7] mx-auto"><CardFace card={t.got} size="xs" highlight /></div><div className="text-sm font-bold mt-1">{tr('got')}</div></div>
-        </div>
+        <Receipt code={t.receipt} />
+        {t.before && <HandDelta title={tr('yourHandNow')} before={t.before} after={player.slots} />}
         <BigButton
           onClick={() => {
             setPlayer((p) => ({ ...p, trade: { ...p.trade, bDone: true } }));
@@ -2139,23 +2408,23 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
           </BigButton>
         ) : (
           <>
-          <p className="text-sm text-ivory-100/90">{tr('undoWarn')}</p>
-          <BigButton
-            variant="red"
-            onClick={() => {
-              setPlayer((p) => ({
-                ...p,
-                slots: p.slots.map((c, i) => (i === t.slot ? t.gave : c)),
-                given: (p.given || []).filter((c) => c !== t.gave),
-                trade: { used: false },
-              }));
-              onCardChanged(t.slot);
-              notify(tr('undone'), 'info');
-              go('menu');
-            }}
-          >
-            <Undo2 className="w-5 h-5" /> {tr('undoBtn')}
-          </BigButton>
+            <p className="text-sm text-ivory-100/90">{tr('undoWarn')}</p>
+            <BigButton
+              variant="red"
+              onClick={() => {
+                setPlayer((p) => ({
+                  ...p,
+                  slots: p.slots.map((c, i) => (i === t.slot ? t.gave : c)),
+                  given: (p.given || []).filter((c) => c !== t.gave),
+                  trade: { used: false },
+                }));
+                onCardChanged(t.slot);
+                notify(tr('undone'), 'info');
+                go('menu');
+              }}
+            >
+              <Undo2 className="w-5 h-5" /> {tr('undoBtn')}
+            </BigButton>
           </>
         )}
       </div>
@@ -2165,15 +2434,36 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
       <div className="space-y-4 text-center">
         <p className="text-2xl font-bold">{tr('tradeUsed')}</p>
         {t.gave && t.got && <p className="text-ivory-100/90">{tr('tradedFor', { gave: cardName(t.gave), got: cardName(t.got) })}</p>}
-        <BigButton onClick={onClose}>{tr('close')}</BigButton>
+        <Receipt code={t.receipt} />
+        {t.before && <div className="text-left"><HandDelta title={tr('yourHandNow')} before={t.before} after={player.slots} /></div>}
+        <BigButton onClick={onClose} testId="trade-close">{tr('close')}</BigButton>
       </div>
     );
   }
 
   return (
-    <Modal open={open} onClose={onClose} title={tr('tradeTitle')} icon={<ArrowLeftRight className="w-6 h-6 text-gold-300" />} testId="trade-modal">
-      {body}
-    </Modal>
+    <>
+      <Modal open={open} onClose={onClose} title={tr('tradeTitle')} icon={<ArrowLeftRight className="w-6 h-6 text-gold-300" />} testId="trade-modal">
+        {body}
+      </Modal>
+      <ScannerModal
+        open={open && !!scanKind}
+        testId="trade-scanner"
+        onClose={() => setScanKind(null)}
+        onTypeInstead={() => setScanKind(null)}
+        parse={(text) => (scanKind ? readQr(scanKind, text) : null)}
+        title={scanKind === 'return' ? tr('scanReturnTitle') : tr('scanOfferTitle')}
+        prompt={tr('scanCodePrompt')}
+        wrongMsg={tr('notTradeCode')}
+        onResult={(v) => {
+          const kind = scanKind;
+          setScanKind(null);
+          setErr('');
+          setInput(normalizeCodeInput(v));
+          if (kind === 'return') completeWith(v);
+        }}
+      />
+    </>
   );
 }
 
@@ -2181,8 +2471,7 @@ function Showdown({ open, onClose, player }) {
   const rootRef = useRef(null);
   const closeRef = useRef(null);
   useScrollLock(open);
-  useBackToClose(open, onClose);
-  useDialogFocus(open, rootRef, onClose, closeRef);
+  useOverlay(open, onClose, rootRef, closeRef);
   const cards = player.slots.filter(Boolean);
   const complete = cards.length === 5;
   const ev = complete ? evaluate5(cards) : null;
@@ -2247,6 +2536,7 @@ function Showdown({ open, onClose, player }) {
               {tr('incomplete', { n: cards.length })}
             </div>
           )}
+          <HandProof player={player} />
         </div>
         <div className="max-w-md w-full mx-auto space-y-3 pb-2">
           {complete && (
@@ -2344,7 +2634,7 @@ function RestoreForm({ onRestore }) {
   );
 }
 
-function SettingsModal({ open, onClose, player, config, onRestore, onLeave, install, onInstall, lang, onLang }) {
+function SettingsModal({ open, onClose, player, config, onRestore, onLeave, install, onInstall, lang, onLang, onDealer }) {
   const [tab, setTab] = useState('backup');
   const [leaveArm, setLeaveArm] = useState(false);
   useEffect(() => {
@@ -2374,10 +2664,21 @@ function SettingsModal({ open, onClose, player, config, onRestore, onLeave, inst
       ) : (
         <RestoreForm key={open ? 'o' : 'c'} onRestore={onRestore} />
       )}
+      <button
+        onClick={onDealer}
+        className="btn-press mt-6 w-full min-h-[64px] rounded-2xl bg-white/5 border-2 border-white/30 px-4 flex items-center gap-3 text-left"
+        data-testid="settings-dealer"
+      >
+        <KeyRound className="w-6 h-6 text-gold-300 shrink-0" />
+        <span className="flex-1">
+          <span className="block font-bold text-lg leading-tight">{tr('dealerTitle')}</span>
+          <span className="block text-sm text-ivory-100/90">{tr('dealerSub')}</span>
+        </span>
+      </button>
       {!install.installed && (
         <button
           onClick={onInstall}
-          className="btn-press mt-6 w-full min-h-[64px] rounded-2xl bg-white/5 border-2 border-white/30 px-4 flex items-center gap-3 text-left"
+          className="btn-press mt-3 w-full min-h-[64px] rounded-2xl bg-white/5 border-2 border-white/30 px-4 flex items-center gap-3 text-left"
           data-testid="settings-install"
         >
           <Download className="w-6 h-6 text-gold-300 shrink-0" />
@@ -2478,12 +2779,17 @@ function InstallSheet({ open, onClose, player, config }) {
 }
 
 /** Full-screen camera QR scanner: native BarcodeDetector when present, jsQR otherwise (iOS). */
-function ScannerModal({ open, onClose, onResult, onTypeInstead }) {
+/**
+ * Full-screen camera QR scanner. `parse` turns scanned text into a result (or null = not ours);
+ * defaults to station clue cards. Also used for trade codes, player names and host hand checks.
+ */
+function ScannerModal({ open, onClose, onResult, onTypeInstead, parse = codeFromScan, title, prompt, wrongMsg, typeLabel, testId = 'scanner' }) {
+  const parseRef = useRef(parse);
+  parseRef.current = parse;
   const rootRef = useRef(null);
   const closeBtnRef = useRef(null);
   useScrollLock(open);
-  useBackToClose(open, onClose);
-  useDialogFocus(open, rootRef, onClose, closeBtnRef);
+  useOverlay(open, onClose, rootRef, closeBtnRef);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const resultRef = useRef(onResult);
@@ -2543,7 +2849,7 @@ function ScannerModal({ open, onClose, onResult, onTypeInstead }) {
           try {
             const text = await decodeFrame(v);
             if (text) {
-              const r = codeFromScan(text);
+              const r = parseRef.current(text);
               if (r) {
                 stopped = true;
                 stop();
@@ -2551,7 +2857,7 @@ function ScannerModal({ open, onClose, onResult, onTypeInstead }) {
                 resultRef.current(r);
                 return;
               }
-              setHint(tr('notStation'));
+              setHint(wrongMsg || tr('notStation'));
             }
           } catch {
             /* keep trying */
@@ -2575,12 +2881,12 @@ function ScannerModal({ open, onClose, onResult, onTypeInstead }) {
 
   if (!open) return null;
   return (
-    <div ref={rootRef} role="dialog" aria-modal="true" aria-label={tr('scanTitle')} className="fixed inset-0 z-[70] bg-black text-ivory-50 modal-backdrop" data-testid="scanner">
+    <div ref={rootRef} role="dialog" aria-modal="true" aria-label={title || tr('scanTitle')} className="fixed inset-0 z-[70] bg-black text-ivory-50 modal-backdrop" data-testid={testId}>
       <video ref={videoRef} className="absolute inset-0 w-full h-full object-cover" playsInline muted autoPlay aria-hidden="true" />
       <canvas ref={canvasRef} className="hidden" />
       <div className="absolute inset-0 flex flex-col overflow-y-auto">
         <div className="safe-top safe-x pb-3 flex items-center bg-gradient-to-b from-black/70 to-transparent">
-          <h2 className="flex-1 font-display font-black text-xl">{tr('scanTitle')}</h2>
+          <h2 className="flex-1 font-display font-black text-xl">{title || tr('scanTitle')}</h2>
           <button ref={closeBtnRef} onClick={onClose} aria-label={tr('closeScanner')} className="btn-press w-12 h-12 rounded-full bg-white/15 flex items-center justify-center" data-testid="close-scanner">
             <X className="w-6 h-6" />
           </button>
@@ -2596,11 +2902,11 @@ function ScannerModal({ open, onClose, onResult, onTypeInstead }) {
           {err ? (
             <p role="alert" className="rounded-xl px-3 py-2 bg-red-800 border border-red-300/60 font-bold" data-testid="scanner-error">{err}</p>
           ) : (
-            <p className="text-center text-lg font-bold">{hint || tr('pointCam')}</p>
+            <p className="text-center text-lg font-bold">{hint || prompt || tr('pointCam')}</p>
           )}
           <div className="max-w-md mx-auto">
             <BigButton variant="ivory" onClick={onTypeInstead} testId="scanner-type">
-              <KeyRound className="w-5 h-5" /> {tr('typeInstead')}
+              <KeyRound className="w-5 h-5" /> {typeLabel || tr('typeInstead')}
             </BigButton>
           </div>
         </div>
@@ -2609,7 +2915,309 @@ function ScannerModal({ open, onClose, onResult, onTypeInstead }) {
   );
 }
 
-function HostPanel({ open, onClose, config, onSave, onReset, onPrint }) {
+const KEY_DEALER = 'pokerrun.dealerUnlocked';
+
+/** Secret Dealer mode: after the dealer's own PIN, type (or scan) a player's name to get their personal code. */
+function DealerModal({ open, onClose, config }) {
+  const [dealer, setDealer] = useState(() => {
+    const v = sessionGet(KEY_DEALER);
+    return v === '0' || v === '1' ? Number(v) : null;
+  });
+  const [pin, setPin] = useState('');
+  const [pinErr, setPinErr] = useState(false);
+  const [name, setName] = useState('');
+  const [scanning, setScanning] = useState(false);
+  useEffect(() => {
+    if (!open) {
+      setPin('');
+      setPinErr(false);
+      setName('');
+    }
+  }, [open]);
+  const shared = config.dealerMode === 'shared';
+  const code = dealer !== null && name.trim() ? dealerCode(dealer, name, config) : '';
+
+  let body;
+  if (shared) {
+    body = <p className="text-lg">{tr('dealerShared')}</p>;
+  } else if (dealer === null) {
+    body = (
+      <form
+        className="space-y-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const j = config.pins.indexOf(pin);
+          if (j < 0) {
+            setPinErr(true);
+            return;
+          }
+          setDealer(j);
+          sessionSet(KEY_DEALER, String(j));
+        }}
+      >
+        <p className="text-ivory-100/90">{tr('dealerIntro')}</p>
+        <label className="block">
+          <span className="block font-bold text-lg mb-2">{tr('dealerOwnPin')}</span>
+          <input
+            className={`${inputCls} text-center text-3xl tracking-[0.5em]`}
+            value={pin}
+            onChange={(e) => {
+              setPin(e.target.value.replace(/\D/g, '').slice(0, 4));
+              setPinErr(false);
+            }}
+            inputMode="numeric"
+            pattern="[0-9]*"
+            type="password"
+            placeholder="••••"
+            data-testid="dealer-pin"
+            aria-label={tr('dealerOwnPin')}
+          />
+        </label>
+        {pinErr && <p role="alert" className="rounded-xl px-3 py-2 bg-red-800 border border-red-300/60 font-bold">{tr('dealerWrongPin')}</p>}
+        <BigButton type="submit" disabled={pin.length !== 4} testId="dealer-enter">
+          {tr('enter')}
+        </BigButton>
+      </form>
+    );
+  } else {
+    body = (
+      <div className="space-y-4">
+        <p className="font-bold text-gold-300">{tr('dealerYouAre', { n: dealer + 1 })}</p>
+        <BigButton variant="ivory" onClick={() => setScanning(true)} testId="dealer-scan">
+          <ScanLine className="w-5 h-5" /> {tr('scanPlayer')}
+        </BigButton>
+        <label className="block">
+          <span className="block font-bold text-lg mb-2">{tr('playerNameLbl')}</span>
+          <input
+            className={inputCls}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={24}
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder={tr('namePh')}
+            data-testid="dealer-player"
+          />
+          <span className="block mt-1 text-sm text-ivory-100/90">{tr('nameExactly')}</span>
+        </label>
+        {code && (
+          <div className="rounded-3xl bg-ivory-50 text-ink px-4 py-3 text-center ring-4 ring-gold-400 pop-in">
+            <div className="text-sm uppercase tracking-[0.18em] font-bold text-felt-700">{tr('codeFor', { name: name.trim() })}</div>
+            <div className="font-sans font-black text-6xl tracking-[0.15em] tabular-nums" data-testid="dealer-code">
+              {code}
+            </div>
+            <div className="text-sm text-ink/75">{tr('whisperCode')}</div>
+          </div>
+        )}
+        {code && (
+          <BigButton variant="ghost" onClick={() => setName('')} testId="dealer-next">
+            {tr('nextPlayer')}
+          </BigButton>
+        )}
+        <button
+          className="w-full min-h-[48px] underline text-ivory-100/90"
+          onClick={() => {
+            setDealer(null);
+            sessionSet(KEY_DEALER, '');
+            onClose();
+          }}
+        >
+          {tr('dealerLock')}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <>
+      <Modal open={open} onClose={onClose} title={tr('dealerTitle')} icon={<KeyRound className="w-6 h-6 text-gold-300" />} testId="dealer-modal">
+        {body}
+      </Modal>
+      <ScannerModal
+        open={open && scanning}
+        testId="dealer-scanner"
+        onClose={() => setScanning(false)}
+        onTypeInstead={() => setScanning(false)}
+        parse={(text) => readQr('player', text)}
+        title={tr('scanPlayer')}
+        prompt={tr('scanPlayerPrompt')}
+        wrongMsg={tr('notPlayerCode')}
+        typeLabel={tr('typeNameInstead')}
+        onResult={(n) => {
+          setScanning(false);
+          setName(n);
+        }}
+      />
+    </>
+  );
+}
+
+/** Proof of a player's hand, for the host to scan at the showdown. */
+function HandProof({ player }) {
+  return (
+    <div className="mt-4 rounded-2xl bg-ivory-50 text-ink p-3 flex items-center gap-3 text-left" data-testid="hand-proof">
+      <QRCodeSVG text={qrPayload('hand', encodeSave(player))} className="w-28 h-28 shrink-0" />
+      <div>
+        <div className="font-bold">{tr('proofTitle')}</div>
+        <div className="text-sm text-ink/75">{tr('proofHint')}</div>
+      </div>
+    </div>
+  );
+}
+
+const KEY_CHECKS = 'pokerrun.hostChecks.v1';
+
+/** Host: scan each player's showdown QR, verify the cards, match trade receipts and rank everyone. */
+function HostCheckModal({ open, onClose, config }) {
+  const [saves, setSaves] = useState(() => {
+    try {
+      return JSON.parse(store.get(KEY_CHECKS) || '[]');
+    } catch {
+      return [];
+    }
+  });
+  const [scanning, setScanning] = useState(false);
+  const [paste, setPaste] = useState('');
+  const [err, setErr] = useState('');
+  const [clearArm, setClearArm] = useState(false);
+  const persist = (list) => {
+    setSaves(list);
+    store.set(KEY_CHECKS, JSON.stringify(list));
+  };
+  const add = (raw) => {
+    const save = readQr('hand', raw) || String(raw).trim();
+    const d = decodeSave(save);
+    if (!d) {
+      setErr(tr('badHand'));
+      return false;
+    }
+    setErr('');
+    const key = dealerName(d.player.name);
+    persist([...saves.filter((s) => {
+      const o = decodeSave(s);
+      return !o || dealerName(o.player.name) !== key;
+    }), save]);
+    return true;
+  };
+  const rows = useMemo(() => {
+    const list = saves.map((s) => decodeSave(s)).filter(Boolean).map((d) => d.player);
+    const receipts = {};
+    for (const p of list) if (p.trade && p.trade.used && p.trade.receipt) (receipts[p.trade.receipt] = receipts[p.trade.receipt] || []).push(p.name);
+    return list
+      .map((p) => {
+        const v = verifyHand(p, config.salt);
+        const h = describeHand(p.slots);
+        const t = p.trade || {};
+        let trade = null;
+        if (t.used) {
+          const others = (receipts[t.receipt] || []).filter((n) => n !== p.name);
+          trade = !t.receipt || (receipts[t.receipt] || []).length > 2 ? 'bad' : others.length ? { partner: others[0] } : 'waiting';
+        }
+        return { p, ok: v.ok, h, complete: p.slots.every(Boolean), trade };
+      })
+      // Genuine hands first (a failed check never outranks anyone), then complete hands, then score.
+      .sort((a, b) => Number(b.ok) - Number(a.ok) || Number(b.complete) - Number(a.complete) || (b.h.score ?? -1) - (a.h.score ?? -1));
+  }, [saves, config.salt]);
+
+  return (
+    <>
+      <Modal open={open} onClose={onClose} title={tr('checkTitle')} icon={<ShieldCheck className="w-6 h-6 text-gold-300" />} testId="check-modal">
+        <div className="space-y-4">
+          <p className="text-ivory-100/90">{tr('checkIntro')}</p>
+          <BigButton onClick={() => setScanning(true)} testId="check-scan">
+            <ScanLine className="w-5 h-5" /> {tr('checkScan')}
+          </BigButton>
+          <form
+            className="space-y-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (add(paste)) setPaste('');
+            }}
+          >
+            <span className="block text-sm font-bold text-ivory-100/90">{tr('checkPaste')}</span>
+            <textarea
+              value={paste}
+              onChange={(e) => setPaste(e.target.value)}
+              rows={2}
+              autoCapitalize="off"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="PR1-…"
+              className="w-full rounded-2xl bg-ivory-50 text-ink p-3 font-mono text-base break-all"
+              data-testid="check-input"
+              aria-label={tr('checkPaste')}
+            />
+            <BigButton type="submit" variant="ivory" disabled={!paste.trim()} testId="check-add">
+              {tr('checkAdd')}
+            </BigButton>
+          </form>
+          {err && <p role="alert" className="rounded-xl px-3 py-2 bg-red-800 border border-red-300/60 font-bold">{err}</p>}
+          <ol className="space-y-2" data-testid="check-list">
+            {rows.map(({ p, ok, h, complete, trade }, i) => (
+              <li
+                key={p.name}
+                className={`rounded-2xl p-3 border-2 ${i === 0 && ok && complete ? 'border-gold-400 bg-gold-400/15' : 'border-white/20 bg-white/5'}`}
+                data-testid="check-row"
+              >
+                <div className="flex items-center gap-3">
+                  <span className="w-8 text-center font-sans font-black text-2xl text-gold-300 tabular-nums">{ok ? i + 1 : '—'}</span>
+                  <span className="text-3xl" aria-hidden="true">{p.avatar}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-bold text-lg leading-tight break-words">{p.name}</div>
+                    <div className="text-ivory-100/90 leading-tight">{h.title}</div>
+                  </div>
+                  <div className="font-sans font-black text-2xl tabular-nums">{complete ? h.score : `${p.slots.filter(Boolean).length}/5`}</div>
+                </div>
+                <ul className="mt-2 space-y-1 text-sm font-bold">
+                  <li className={ok ? 'text-gold-300' : 'text-red-200'} data-testid="check-verdict">
+                    {ok ? <Check className="inline w-4 h-4 -mt-0.5" /> : <AlertTriangle className="inline w-4 h-4 -mt-0.5" />} {ok ? tr('checkOk') : tr('checkBad')}
+                  </li>
+                  {p.joinNo > 1 && <li className="text-red-200">⚠︎ {tr('checkJoins', { n: p.joinNo })}</li>}
+                  {trade === 'waiting' && <li className="text-ivory-100/90">{tr('checkTradeWaiting')}</li>}
+                  {trade === 'bad' && <li className="text-red-200">⚠︎ {tr('checkTradeBad')}</li>}
+                  {trade && trade.partner && <li className="text-gold-300">{tr('checkTradeOk', { name: trade.partner })}</li>}
+                </ul>
+              </li>
+            ))}
+          </ol>
+          {saves.length > 0 && (
+            <BigButton
+              variant={clearArm ? 'red' : 'ghost'}
+              onClick={() => {
+                if (!clearArm) {
+                  setClearArm(true);
+                  return;
+                }
+                persist([]);
+                setClearArm(false);
+              }}
+              testId="check-clear"
+            >
+              {clearArm ? tr('checkClearConfirm') : tr('checkClear')}
+            </BigButton>
+          )}
+        </div>
+      </Modal>
+      <ScannerModal
+        open={open && scanning}
+        testId="check-scanner"
+        onClose={() => setScanning(false)}
+        onTypeInstead={() => setScanning(false)}
+        parse={(text) => readQr('hand', text)}
+        title={tr('checkScan')}
+        prompt={tr('checkScanPrompt')}
+        wrongMsg={tr('notHandCode')}
+        typeLabel={tr('close')}
+        onResult={(save) => {
+          setScanning(false);
+          add(save);
+        }}
+      />
+    </>
+  );
+}
+
+function HostPanel({ open, onClose, config, onSave, onReset, onPrint, onCheck }) {
   const [authed, setAuthed] = useState(false);
   const [pin, setPin] = useState('');
   const [pinErr, setPinErr] = useState(false);
@@ -2708,6 +3316,26 @@ function HostPanel({ open, onClose, config, onSave, onReset, onPrint }) {
         </section>
         <section className="space-y-3">
           <h3 className="font-bold text-gold-300 uppercase tracking-[0.18em] text-sm">{tr('dealerPins')}</h3>
+          <div role="group" aria-label={tr('dealerModeLbl')} className="grid grid-cols-1 gap-2">
+            {[
+              ['personal', tr('dealerModePersonal'), tr('dealerModePersonalSub')],
+              ['shared', tr('dealerModeShared'), tr('dealerModeSharedSub')],
+            ].map(([m, label, sub]) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={(draft.dealerMode || 'personal') === m}
+                onClick={() => setDraft((d) => ({ ...d, dealerMode: m }))}
+                className={`btn-press text-left rounded-2xl p-3 min-h-[56px] border-2 ${
+                  (draft.dealerMode || 'personal') === m ? 'border-gold-400 bg-gold-400/15' : 'border-white/30 bg-white/5'
+                }`}
+                data-testid={`dealer-mode-${m}`}
+              >
+                <span className="block font-bold">{label}</span>
+                <span className="block text-sm text-ivory-100/90">{sub}</span>
+              </button>
+            ))}
+          </div>
           {[0, 1].map((j) => (
             <div key={j} className="rounded-2xl bg-white/5 border border-white/10 p-3 space-y-2">
               <div className="font-bold">{tr('stationDealer', { s: j + 4, n: j + 1 })}</div>
@@ -2746,6 +3374,9 @@ function HostPanel({ open, onClose, config, onSave, onReset, onPrint }) {
             <Copy className="w-4 h-4" /> {copied ? tr('copied') : tr('copyLink')}
           </button>
         </div>
+        <BigButton onClick={onCheck} testId="check-hands">
+          <ShieldCheck className="w-5 h-5" /> {tr('checkTitle')}
+        </BigButton>
         <BigButton variant="ivory" onClick={() => saveDraft() && onPrint()} testId="print-clues">
           <Printer className="w-5 h-5" /> {tr('printClues')}
         </BigButton>
@@ -2832,9 +3463,16 @@ function PrintView({ config, onClose }) {
                 en={tr('dealerReminder', { prompt: stationPrompt(config, j + 3, 'en') }, 'en')}
                 fr={tr('dealerReminder', { prompt: stationPrompt(config, j + 3, 'fr') }, 'fr')}
               />
-              <div className="mt-3 text-xs uppercase tracking-[0.18em] text-ink/75">{both('yourPin')}</div>
+              {config.dealerMode !== 'shared' && (
+                <Both className="mt-2 text-ink text-sm font-bold space-y-0.5" en={tr('dealerHowTo', null, 'en')} fr={tr('dealerHowTo', null, 'fr')} />
+              )}
+              <div className="mt-3 text-xs uppercase tracking-[0.18em] text-ink/75">{config.dealerMode !== 'shared' ? both('dealerOwnPin') : both('yourPin')}</div>
               <div className="font-sans font-black text-6xl tracking-[0.15em] tabular-nums">{config.pins[j]}</div>
-              <Both className="mt-2 text-xs text-ink/75 space-y-0.5" en={tr('whisper', null, 'en')} fr={tr('whisper', null, 'fr')} />
+              <Both
+                className="mt-2 text-xs text-ink/75 space-y-0.5"
+                en={tr(config.dealerMode !== 'shared' ? 'keepPinSecret' : 'whisper', null, 'en')}
+                fr={tr(config.dealerMode !== 'shared' ? 'keepPinSecret' : 'whisper', null, 'fr')}
+              />
             </div>
           ))}
           <div className="clue-card rounded-2xl border-2 border-dashed border-stone-400 bg-white p-4 flex flex-col items-center text-center shadow">
@@ -2947,7 +3585,8 @@ export default function App() {
     (raw) => {
       const p = playerRef.current;
       const cfg = configRef.current;
-      const i = matchStation(raw, cfg);
+      const i = matchStation(raw, cfg, p ? p.name : '');
+      if (i === MASTER_PIN) return { status: 'master' };
       if (i < 0) return { status: 'bad' };
       if (!p) return { status: 'nojoin', station: i };
       if (p.slots[i]) return { status: 'dup', station: i };
@@ -2964,6 +3603,7 @@ export default function App() {
   const reportUrlUnlock = useCallback(
     (r) => {
       if (r.status === 'dup') notify(tr('dupToast', { n: r.station + 1 }), 'info');
+      else if (r.status === 'master') notify(tr('masterPin'), 'bad');
       else if (r.status === 'bad') notify(tr('badQR'), 'bad');
     },
     [notify]
@@ -3034,12 +3674,14 @@ export default function App() {
   };
 
   const join = (name, avatar) => {
+    const joins = (Number(store.get(KEY_JOINS)) || 0) + 1;
+    store.set(KEY_JOINS, String(joins));
     try {
       window.scrollTo(0, 0);
     } catch {
       /* ignore */
     }
-    setPlayer(newPlayer(name, avatar));
+    setPlayer({ ...newPlayer(name, avatar), joinNo: joins });
     setRevealed(new Set());
     if (pendingCode) {
       const code = pendingCode;
@@ -3061,6 +3703,12 @@ export default function App() {
       </button>
     </div>
   );
+  const sharedSheets = (
+    <>
+      <DealerModal open={modal === 'dealer'} onClose={() => setModal(null)} config={config} />
+      <HostCheckModal open={modal === 'check'} onClose={() => setModal(null)} config={config} />
+    </>
+  );
   const hostPanel = (
     <HostPanel
       open={modal === 'host'}
@@ -3074,8 +3722,9 @@ export default function App() {
         setModal(null);
         setPrinting(true);
       }}
+      onCheck={() => setModal('check')}
       onReset={() => {
-        [KEY_PLAYER, KEY_CONFIG, KEY_PENDING].forEach((k) => store.del(k));
+        [KEY_PLAYER, KEY_CONFIG, KEY_PENDING, KEY_JOINS, KEY_CHECKS].forEach((k) => store.del(k));
         setConfig({ ...DEFAULT_CONFIG });
         store.del(KEY_CONFIG);
         setPlayer(null);
@@ -3092,10 +3741,22 @@ export default function App() {
     return (
       <>
         <div className="felt-bg">
-          <Welcome onJoin={join} pendingCode={pendingCode} storageOk={store.ok} inApp={inApp} install={install} onInstall={openInstall} onRestore={restoreFrom} lang={lang} onLang={changeLang} />
+          <Welcome
+            onJoin={join}
+            pendingCode={pendingCode}
+            storageOk={store.ok}
+            inApp={inApp}
+            install={install}
+            onInstall={openInstall}
+            onRestore={restoreFrom}
+            lang={lang}
+            onLang={changeLang}
+            onDealer={() => setModal('dealer')}
+          />
           {hostGear}
         </div>
         {hostPanel}
+        {sharedSheets}
         <InstallSheet open={modal === 'install'} onClose={() => setModal(null)} player={null} config={config} />
         <ConfettiCanvas />
         <Toast toast={toast} onDismiss={() => setToast(null)} />
@@ -3199,12 +3860,14 @@ export default function App() {
         onInstall={openInstall}
         lang={lang}
         onLang={changeLang}
+        onDealer={() => setModal('dealer')}
         onLeave={() => {
           setPlayer(null);
           setModal(null);
         }}
       />
       {hostPanel}
+      {sharedSheets}
       <InstallSheet open={modal === 'install'} onClose={() => setModal(null)} player={player} config={config} />
       <ScannerModal
         open={scanning}
