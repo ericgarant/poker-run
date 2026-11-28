@@ -315,10 +315,10 @@ const STRINGS = {
   dealerHowTo: ["Give each player their own code: open the game → ☰ → Secret Dealer mode, enter the PIN below once, then type the player’s name or scan it.", "Donnez à chaque joueur son propre code : ouvrez le jeu → ☰ → Mode croupier secret, entrez une fois le NIP ci-dessous, puis tapez le nom du joueur ou scannez-le."],
   keepPinSecret: ["Keep this PIN to yourself: players need their personal code, not this PIN.", "Gardez ce NIP pour vous : les joueurs ont besoin de leur code personnel, pas de ce NIP."],
   dealerModeLbl: ["How dealers give codes", "Comment les croupiers donnent les codes"],
-  dealerModePersonal: ["Personal code for each player (recommended)", "Code personnel pour chaque joueur (recommandé)"],
-  dealerModePersonalSub: ["Dealers use Secret Dealer mode on their phone. Codes can’t be passed around.", "Les croupiers utilisent le mode croupier sur leur téléphone. Les codes ne peuvent pas circuler."],
-  dealerModeShared: ["Same PIN for everyone", "Même NIP pour tout le monde"],
-  dealerModeSharedSub: ["Simpler, no phone needed for dealers, but easy to share.", "Plus simple, les croupiers n’ont pas besoin de téléphone, mais facile à partager."],
+  dealerModePersonal: ['Personal code for each player', 'Code personnel pour chaque joueur'],
+  dealerModePersonalSub: ['Harder to cheat: dealers use Secret Dealer mode on their phone, and codes can’t be passed around.', 'Plus difficile de tricher : les croupiers utilisent le mode croupier sur leur téléphone, et les codes ne peuvent pas circuler.'],
+  dealerModeShared: ['Same PIN for everyone (default)', 'Même NIP pour tout le monde (par défaut)'],
+  dealerModeSharedSub: ['Simplest: dealers just whisper the PIN on their card. No phone needed.', 'Le plus simple : les croupiers chuchotent le NIP de leur carte. Pas besoin de téléphone.'],
   proofTitle: ["For the host", "Pour l’hôte"],
   proofHint: ["The host scans this to check your hand.", "L’hôte scanne ceci pour vérifier votre main."],
   checkTitle: ["Check hands & rank players", "Vérifier les mains et classer"],
@@ -430,7 +430,7 @@ export const DEFAULT_CONFIG = {
   prompts: DEFAULT_TEXT.prompts.en,
   salt: DEFAULT_SALT,
   baseUrl: '',
-  dealerMode: 'personal', // 'personal' = each player gets their own dealer code; 'shared' = one PIN for everyone
+  dealerMode: 'shared', // 'shared' = one PIN for everyone; 'personal' = each player gets their own dealer code
 };
 
 export function cyrb128(str) {
@@ -791,14 +791,14 @@ export function isCustomConfig(cfg) {
     cfg.words.join('|') !== DEFAULT_CONFIG.words.join('|') ||
     cfg.pins.join('|') !== DEFAULT_CONFIG.pins.join('|') ||
     cfg.salt !== DEFAULT_CONFIG.salt ||
-    (cfg.dealerMode || 'personal') !== DEFAULT_CONFIG.dealerMode ||
+    (cfg.dealerMode || 'shared') !== DEFAULT_CONFIG.dealerMode ||
     cfg.prompts[3] !== DEFAULT_CONFIG.prompts[3] ||
     cfg.prompts[4] !== DEFAULT_CONFIG.prompts[4]
   );
 }
 export function encodeConfig(cfg) {
   const o = { w: cfg.words, p: cfg.pins, s: cfg.salt };
-  if (cfg.dealerMode === 'shared') o.m = 's';
+  if (cfg.dealerMode === 'personal') o.m = 'p';
   if (cfg.prompts[3] !== DEFAULT_CONFIG.prompts[3] || cfg.prompts[4] !== DEFAULT_CONFIG.prompts[4])
     o.d = [cfg.prompts[3], cfg.prompts[4]];
   return bytesToB64u(xorBytes(new TextEncoder().encode(JSON.stringify(o))));
@@ -814,7 +814,7 @@ export function decodeConfig(str, base = DEFAULT_CONFIG) {
       prompts[3] = String(o.d[0]);
       prompts[4] = String(o.d[1]);
     }
-    return { words: o.w.map(String), pins: o.p.map(String), salt: String(o.s || DEFAULT_SALT), prompts, dealerMode: o.m === 's' ? 'shared' : 'personal' };
+    return { words: o.w.map(String), pins: o.p.map(String), salt: String(o.s || DEFAULT_SALT), prompts, dealerMode: o.m === 'p' ? 'personal' : 'shared' };
   } catch {
     return null;
   }
@@ -832,7 +832,7 @@ export function matchStation(input, cfg, playerName = '') {
   if (!w) return -1;
   for (let i = 0; i < 3; i++) if (w === normalizeWord(cfg.words[i])) return i;
   if (/^\d{4}$/.test(w)) {
-    if (cfg.dealerMode === 'shared') {
+    if (cfg.dealerMode !== 'personal') {
       for (let j = 0; j < 2; j++) if (w === cfg.pins[j]) return 3 + j;
     } else {
       if (playerName) for (let j = 0; j < 2; j++) if (w === dealerCode(j, playerName, cfg)) return 3 + j;
@@ -1071,6 +1071,8 @@ function loadConfig() {
     const raw = store.get(KEY_CONFIG);
     if (raw) {
       const c = JSON.parse(raw);
+      // Settings saved before v2 defaulted dealers to personal codes; the default is now one shared PIN.
+      if (c.v !== 2) delete c.dealerMode;
       return {
         ...DEFAULT_CONFIG,
         ...c,
@@ -1956,7 +1958,7 @@ function UnlockModal({ open, onClose, player, config, onSubmit }) {
     <Modal open={open} onClose={onClose} title={tr('unlockTitle')} icon={<KeyRound className="w-6 h-6 text-gold-300" />} testId="unlock-modal">
       <form onSubmit={submit} className="space-y-3">
         <label className="block">
-          <span className="block font-bold text-lg mb-2">{isPinMode ? tr(config.dealerMode === 'shared' ? 'dealerPin' : 'dealerCodeLbl', { n: focusDealer - 2 }) : tr('enterCode')}</span>
+          <span className="block font-bold text-lg mb-2">{isPinMode ? tr(config.dealerMode === 'personal' ? 'dealerCodeLbl' : 'dealerPin', { n: focusDealer - 2 }) : tr('enterCode')}</span>
           <div key={shakeKey} className={shakeKey ? 'shake' : ''}>
             {isPinMode ? (
               <input
@@ -1990,7 +1992,7 @@ function UnlockModal({ open, onClose, player, config, onSubmit }) {
             )}
           </div>
         </label>
-        {isPinMode && config.dealerMode !== 'shared' && (
+        {isPinMode && config.dealerMode === 'personal' && (
           <div className="rounded-2xl bg-ivory-50 text-ink p-3 flex items-center gap-3" data-testid="dealer-badge">
             <QRCodeSVG text={qrPayload('player', player.name)} className="w-24 h-24 shrink-0" />
             <div className="min-w-0">
@@ -2934,7 +2936,7 @@ function DealerModal({ open, onClose, config }) {
       setName('');
     }
   }, [open]);
-  const shared = config.dealerMode === 'shared';
+  const shared = config.dealerMode !== 'personal';
   const code = dealer !== null && name.trim() ? dealerCode(dealer, name, config) : '';
 
   let body;
@@ -3318,16 +3320,16 @@ function HostPanel({ open, onClose, config, onSave, onReset, onPrint, onCheck })
           <h3 className="font-bold text-gold-300 uppercase tracking-[0.18em] text-sm">{tr('dealerPins')}</h3>
           <div role="group" aria-label={tr('dealerModeLbl')} className="grid grid-cols-1 gap-2">
             {[
-              ['personal', tr('dealerModePersonal'), tr('dealerModePersonalSub')],
               ['shared', tr('dealerModeShared'), tr('dealerModeSharedSub')],
+              ['personal', tr('dealerModePersonal'), tr('dealerModePersonalSub')],
             ].map(([m, label, sub]) => (
               <button
                 key={m}
                 type="button"
-                aria-pressed={(draft.dealerMode || 'personal') === m}
+                aria-pressed={(draft.dealerMode || 'shared') === m}
                 onClick={() => setDraft((d) => ({ ...d, dealerMode: m }))}
                 className={`btn-press text-left rounded-2xl p-3 min-h-[56px] border-2 ${
-                  (draft.dealerMode || 'personal') === m ? 'border-gold-400 bg-gold-400/15' : 'border-white/30 bg-white/5'
+                  (draft.dealerMode || 'shared') === m ? 'border-gold-400 bg-gold-400/15' : 'border-white/30 bg-white/5'
                 }`}
                 data-testid={`dealer-mode-${m}`}
               >
@@ -3463,15 +3465,15 @@ function PrintView({ config, onClose }) {
                 en={tr('dealerReminder', { prompt: stationPrompt(config, j + 3, 'en') }, 'en')}
                 fr={tr('dealerReminder', { prompt: stationPrompt(config, j + 3, 'fr') }, 'fr')}
               />
-              {config.dealerMode !== 'shared' && (
+              {config.dealerMode === 'personal' && (
                 <Both className="mt-2 text-ink text-sm font-bold space-y-0.5" en={tr('dealerHowTo', null, 'en')} fr={tr('dealerHowTo', null, 'fr')} />
               )}
-              <div className="mt-3 text-xs uppercase tracking-[0.18em] text-ink/75">{config.dealerMode !== 'shared' ? both('dealerOwnPin') : both('yourPin')}</div>
+              <div className="mt-3 text-xs uppercase tracking-[0.18em] text-ink/75">{config.dealerMode === 'personal' ? both('dealerOwnPin') : both('yourPin')}</div>
               <div className="font-sans font-black text-6xl tracking-[0.15em] tabular-nums">{config.pins[j]}</div>
               <Both
                 className="mt-2 text-xs text-ink/75 space-y-0.5"
-                en={tr(config.dealerMode !== 'shared' ? 'keepPinSecret' : 'whisper', null, 'en')}
-                fr={tr(config.dealerMode !== 'shared' ? 'keepPinSecret' : 'whisper', null, 'fr')}
+                en={tr(config.dealerMode === 'personal' ? 'keepPinSecret' : 'whisper', null, 'en')}
+                fr={tr(config.dealerMode === 'personal' ? 'keepPinSecret' : 'whisper', null, 'fr')}
               />
             </div>
           ))}
@@ -3545,7 +3547,7 @@ export default function App() {
   const setConfig = useCallback((val) => {
     configRef.current = val;
     setConfigState(val);
-    store.set(KEY_CONFIG, JSON.stringify(val));
+    store.set(KEY_CONFIG, JSON.stringify({ ...val, v: 2 }));
   }, []);
 
   const notify = useCallback((msg, tone = 'good') => {

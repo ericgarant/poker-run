@@ -14,8 +14,12 @@ async function unlock(page, code) {
 }
 const cardOf = (page, n) => page.getByTestId(`slot-${n}`).getAttribute('data-card');
 
-test('dealer codes are personal: master PIN and other players’ codes fail', async ({ browser }, testInfo) => {
+// Personal dealer codes are optional now: turn them on the way a host's saved settings would.
+const personalMode = () => localStorage.setItem('pokerrun.config.v1', JSON.stringify({ dealerMode: 'personal', v: 2 }));
+
+test('dealer codes are personal (when the host turns them on): master PIN and other players’ codes fail', async ({ browser }, testInfo) => {
   const ctx = await browser.newContext({ ...testInfo.project.use });
+  await ctx.addInitScript(personalMode);
   const dealer = await ctx.newPage();
   // A dealer who isn't playing opens Dealer mode from the welcome screen
   await dealer.goto('/');
@@ -27,6 +31,7 @@ test('dealer codes are personal: master PIN and other players’ codes fail', as
   expect(code).toBe(dealerCode(0, 'Pépère Gaston'));
 
   const ctx2 = await browser.newContext({ ...testInfo.project.use });
+  await ctx2.addInitScript(personalMode);
   const p = await ctx2.newPage();
   await join(p, 'Pépère Gaston');
   await p.getByTestId('enter-code-btn').click();
@@ -203,4 +208,26 @@ test('Back closes the scanner on top of the trade sheet, not both', async ({ pag
   await page.goBack();
   await expect(page.getByTestId('trade-modal')).toHaveCount(0);
   await expect(page.getByTestId('player-name')).toBeVisible();
+});
+
+test('dealers use one shared PIN by default (no phone needed)', async ({ page }) => {
+  await join(page, 'Default Dan');
+  await page.getByTestId('enter-code-btn').click();
+  await page.getByTestId('station-tile-4').click();
+  await expect(page.getByTestId('dealer-badge')).toHaveCount(0);
+  await page.getByTestId('code-input').fill('1955');
+  await page.getByTestId('unlock-submit').click();
+  await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cards');
+});
+
+test('settings saved while personal codes were the default switch back to the shared PIN', async ({ browser }, testInfo) => {
+  const ctx = await browser.newContext({ ...testInfo.project.use });
+  await ctx.addInitScript(() => localStorage.setItem('pokerrun.config.v1', JSON.stringify({ dealerMode: 'personal', words: ['SNACKS', 'PHOTOS', 'COUCH'] })));
+  const page = await ctx.newPage();
+  await join(page, 'Old Phone');
+  await page.getByTestId('enter-code-btn').click();
+  await page.getByTestId('code-input').fill('2026');
+  await page.getByTestId('unlock-submit').click();
+  await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cards');
+  await ctx.close();
 });
