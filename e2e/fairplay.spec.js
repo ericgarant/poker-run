@@ -72,6 +72,8 @@ test('trade shows a hand preview, QR codes and matching receipts', async ({ brow
   await b.getByTestId('trade-btn').click();
   await b.getByTestId('accept-btn').click();
   await expect(b.getByTestId('scan-offer')).toBeVisible();
+  await b.getByTestId('type-offer').click();
+  await b.getByTestId('offer-partner').fill('Alice');
   await b.getByTestId('offer-input').fill(offer);
   await b.getByTestId('accept-next').click();
   await b.getByTestId('accept-pick-2').click();
@@ -81,6 +83,9 @@ test('trade shows a hand preview, QR codes and matching receipts', async ({ brow
   const ret = await b.getByTestId('return-code').textContent();
   const receiptB = await b.getByTestId('trade-receipt').textContent();
 
+  await a.getByTestId('type-return').click();
+
+  await a.getByTestId('return-partner').fill('Bobby');
   await a.getByTestId('return-input').fill(ret);
   await a.getByTestId('complete-swap').click();
   await expect(a.getByTestId('trade-receipt')).toBeVisible();
@@ -109,12 +114,16 @@ test('host check verifies genuine hands, flags edited ones, matches trades and r
   const offer = await A.p.getByTestId('offer-code').textContent();
   await B.p.getByTestId('trade-btn').click();
   await B.p.getByTestId('accept-btn').click();
+  await B.p.getByTestId('type-offer').click();
+  await B.p.getByTestId('offer-partner').fill('Alice');
   await B.p.getByTestId('offer-input').fill(offer);
   await B.p.getByTestId('accept-next').click();
   await B.p.getByTestId('accept-pick-1').click();
   await B.p.getByTestId('confirm-swap').click();
   const ret = await B.p.getByTestId('return-code').textContent();
   await B.p.getByTestId('trade-done').click();
+  await A.p.getByTestId('type-return').click();
+  await A.p.getByTestId('return-partner').fill('Bobby');
   await A.p.getByTestId('return-input').fill(ret);
   await A.p.getByTestId('complete-swap').click();
   await A.p.getByTestId('trade-close').click();
@@ -140,6 +149,7 @@ test('host check verifies genuine hands, flags edited ones, matches trades and r
     p.slots = ['AS', 'KS', 'QS', 'JS', 'TS'];
     localStorage.setItem('pokerrun.player.v1', JSON.stringify(p));
   });
+  await C.p.waitForFunction(() => !(history.state && history.state.pokerRunOverlay));
   await C.p.reload();
   const codeC = await handCode(C.p);
 
@@ -158,7 +168,7 @@ test('host check verifies genuine hands, flags edited ones, matches trades and r
   const rows = h.getByTestId('check-row');
   await expect(rows).toHaveCount(2);
   await expect(rows.filter({ has: h.getByText('Alice', { exact: true }) })).toContainText('Cards check out');
-  await expect(rows.filter({ has: h.getByText('Alice', { exact: true }) })).toContainText('scan the trade partner');
+  await expect(rows.filter({ has: h.getByText('Alice', { exact: true }) })).toContainText('scan them to match');
   await expect(rows.filter({ has: h.getByText('Cheater', { exact: true }) })).toContainText('Cards don’t add up');
   await h.getByTestId('check-input').fill(codeB);
   await h.getByTestId('check-add').click();

@@ -95,7 +95,7 @@ test('two-phone trade handshake', async ({ browser }, testInfo) => {
   for (const p of [a, b]) {
     await unlock(p, 'SNACKS');
     await unlock(p, 'PHOTOS');
-    await expect(p.getByTestId('trade-badge')).toHaveText('1 trade left');
+    await expect(p.getByTestId('trade-badge')).toHaveText('2 trades left');
   }
   const a1 = await cardOf(a, 1);
   const b2 = await cardOf(b, 2);
@@ -109,6 +109,8 @@ test('two-phone trade handshake', async ({ browser }, testInfo) => {
 
   await b.getByTestId('trade-btn').click();
   await b.getByTestId('accept-btn').click();
+  await b.getByTestId('type-offer').click();
+  await b.getByTestId('offer-partner').fill('alice');
   await b.getByTestId('offer-input').fill(offer.toLowerCase());
   await expect(b.getByTestId('offered-name')).toBeVisible();
   await b.getByTestId('accept-next').click();
@@ -118,11 +120,16 @@ test('two-phone trade handshake', async ({ browser }, testInfo) => {
   await b.getByTestId('trade-done').click();
   await expect.poll(() => cardOf(b, 2)).toBe(a1);
 
+  await a.getByTestId('type-return').click();
+
+  await a.getByTestId('return-partner').fill('Bobby');
   await a.getByTestId('return-input').fill(ret.replace('-', ' '));
   await a.getByTestId('complete-swap').click();
   await expect.poll(() => cardOf(a, 1)).toBe(b2);
-  await expect(a.getByTestId('trade-btn')).toContainText('Trade Used ✓');
-  await expect(b.getByTestId('trade-btn')).toContainText('Trade Used ✓');
+  await a.getByTestId('trade-close').click();
+  // two trades per player by default: one left each
+  await expect(a.getByTestId('trade-badge')).toHaveText('1 trade left');
+  await expect(b.getByTestId('trade-badge')).toHaveText('1 trade left');
   await noHorizontalScroll(a);
   await ctxA.close();
   await ctxB.close();

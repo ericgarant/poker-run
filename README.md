@@ -23,11 +23,12 @@ A phone-first web game for an indoor family poker run. Players find 5 stations a
 4. **Stations.**
    - At a house station, players type the secret word into **Enter Station Code**, or scan the clue card's QR code.
    - At a dealer station, they earn the PIN from the dealer (a joke, a compliment…).
-5. **Trade (optional, once).**
-   - Player A taps **Offer a Card** and shows a code like `KS-7`.
-   - Player B taps **Accept a Trade**, types the code, picks a card to give back, and shows the Return Code.
-   - Player A types the Return Code, and the swap is done.
-6. **Showdown.** With 5 cards, the Showdown screen shows the official hand name and a **Hand Score (0–9999)**.
+5. **Trade (optional, twice by default).** Each player can trade 2 times, each time with a **different** player. The host can set 1, 2 or 3.
+   - Player A taps **Offer a Card** and shows the code and its QR.
+   - Player B taps **Accept a Trade** and scans it, or types the code and A’s name. B picks a card to give back and shows a return code/QR.
+   - Player A scans it, or types it with B’s name. Both phones show the same receipt and the new hand.
+6. **Meet & Greet (optional).** Say hello to 3 different players: scan each other’s hello QR, or type the name and 4-character hello code. That earns a **Joker**: throw away one card and draw the next one from your deck, once.
+7. **Showdown.** With 5 cards, the Showdown screen shows the official hand name and a **Hand Score (0–9999)**.
    - The highest score wins. Every distinct poker hand class has its own score, so an equal score is a true tie.
    - Tap **Celebrate Winner 🎉** for confetti.
 
@@ -49,6 +50,7 @@ Settings are saved on the host's device. When they differ from the defaults, the
 - **Dealer PINs.** By default each Secret Dealer has one PIN (on their printed card) that they whisper to players, so no phone is needed. For a stricter game, switch the host panel to **Personal code for each player**. Dealers then open ☰ → **Secret Dealer mode**, type or scan each player’s name, and whisper a code that only works for that player.
 - **Scan-to-trade.** Offer and return codes are also shown as QR codes. The partner taps **Scan their code** instead of typing, and typing still works. Before confirming, each phone previews the new hand ("Pair of Kings → Two Pair · Better hand"). Both phones end with the same **trade receipt**.
 - **Host check at the showdown.** Each showdown screen has a **For the host** QR. In the host panel, **Check hands & rank players** scans them. The host’s phone recomputes each hand from the player’s own shuffled deck, flags anything that doesn’t add up (edited cards, more than one trade), flags players who joined several times on the same phone (a new name means new cards), matches trade receipts in pairs, and ranks everyone by score.
+- **Showdown reveal.** After checking hands, tap **Showdown reveal (for the TV)**. On the host’s phone, or mirrored to a TV, it reveals players from last place to first, with a 3-2-1 countdown and confetti for the winner.
 
 ### Fair, repeatable decks
 
