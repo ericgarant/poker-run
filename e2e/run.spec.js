@@ -24,20 +24,20 @@ const cardOf = (page, n) => page.getByTestId(`slot-${n}`).getAttribute('data-car
 
 test('join, unlock all five stations, duplicate guard, showdown', async ({ page }) => {
   await join(page, 'Grandpa Joe');
-  await expect(page.getByTestId('tab-tip')).toContainText('keep this page open');
+  await expect(page.getByTestId('tab-tip')).toContainText('gardez cette page ouverte');
   await noHorizontalScroll(page);
 
   await unlock(page, 'snacks');
-  await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cards');
+  await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes');
   await expect(page.locator('[data-testid="slot-1"] .card-inner.is-flipped')).toHaveCount(1);
 
   // duplicate
   await unlock(page, 'SNACKS');
-  await expect(page.getByTestId('unlock-msg')).toContainText('Already collected!');
+  await expect(page.getByTestId('unlock-msg')).toContainText('Déjà récoltée');
   // wrong
   await page.getByTestId('code-input').fill('BANANA');
   await page.getByTestId('unlock-submit').click();
-  await expect(page.getByTestId('unlock-msg')).toContainText('not quite');
+  await expect(page.getByTestId('unlock-msg')).toContainText('ce n’est pas ça');
   await page.keyboard.press('Escape');
 
   await unlock(page, 'Photos');
@@ -45,13 +45,13 @@ test('join, unlock all five stations, duplicate guard, showdown', async ({ page 
   // dealer via tile → PIN mode
   await page.getByTestId('enter-code-btn').click();
   await page.getByTestId('station-tile-4').click();
-  await expect(page.getByTestId('unlock-modal')).toContainText('best joke');
+  await expect(page.getByTestId('unlock-modal')).toContainText('meilleure blague');
   await page.getByTestId('code-input').fill('1955');
   await page.getByTestId('unlock-submit').click();
   await noHorizontalScroll(page);
   await unlock(page, '2026');
 
-  await expect(page.getByTestId('card-count')).toHaveText('5 / 5 cards');
+  await expect(page.getByTestId('card-count')).toHaveText('5 / 5 cartes');
   await expect(page.getByTestId('showdown')).toBeVisible({ timeout: 6000 });
   const score = Number(await page.getByTestId('showdown-score').textContent());
   expect(score).toBeGreaterThanOrEqual(0);
@@ -63,7 +63,7 @@ test('join, unlock all five stations, duplicate guard, showdown', async ({ page 
 
   // progress survives a reload
   await page.reload();
-  await expect(page.getByTestId('card-count')).toHaveText('5 / 5 cards');
+  await expect(page.getByTestId('card-count')).toHaveText('5 / 5 cartes');
   const cards = await Promise.all([1, 2, 3, 4, 5].map((n) => cardOf(page, n)));
   expect(new Set(cards).size).toBe(5);
 });
@@ -71,17 +71,17 @@ test('join, unlock all five stations, duplicate guard, showdown', async ({ page 
 test('?code= QR link auto-unlocks and strips the URL', async ({ page }) => {
   await join(page, 'Aunt May');
   await page.goto('/?code=PHOTOS');
-  await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cards', { timeout: 4000 });
+  await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes', { timeout: 4000 });
   expect(await cardOf(page, 2)).not.toBe('');
   expect(page.url()).not.toContain('code=');
 });
 
 test('code scanned before joining is applied after joining', async ({ page }) => {
   await page.goto('/?code=couch');
-  await expect(page.getByText('Found code COUCH')).toBeVisible();
+  await expect(page.getByText(/Code trouvé.*COUCH/)).toBeVisible();
   await page.getByTestId('name-input').fill('Cousin Vinny');
   await page.getByTestId('join-btn').click();
-  await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cards', { timeout: 4000 });
+  await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes', { timeout: 4000 });
   expect(await cardOf(page, 3)).not.toBe('');
 });
 
@@ -95,7 +95,7 @@ test('two-phone trade handshake', async ({ browser }, testInfo) => {
   for (const p of [a, b]) {
     await unlock(p, 'SNACKS');
     await unlock(p, 'PHOTOS');
-    await expect(p.getByTestId('trade-badge')).toHaveText('2 trades left');
+    await expect(p.getByTestId('trade-badge')).toHaveText('2 échanges restants');
   }
   const a1 = await cardOf(a, 1);
   const b2 = await cardOf(b, 2);
@@ -128,8 +128,8 @@ test('two-phone trade handshake', async ({ browser }, testInfo) => {
   await expect.poll(() => cardOf(a, 1)).toBe(b2);
   await a.getByTestId('trade-close').click();
   // two trades per player by default: one left each
-  await expect(a.getByTestId('trade-badge')).toHaveText('1 trade left');
-  await expect(b.getByTestId('trade-badge')).toHaveText('1 trade left');
+  await expect(a.getByTestId('trade-badge')).toHaveText('1 échange restant');
+  await expect(b.getByTestId('trade-badge')).toHaveText('1 échange restant');
   await noHorizontalScroll(a);
   await ctxA.close();
   await ctxB.close();
@@ -166,7 +166,7 @@ test('host panel, custom words travel via link, print view', async ({ page }) =>
   await page.getByTestId('host-gear').click();
   await page.getByTestId('host-pin').fill('1234');
   await page.getByTestId('host-enter').click();
-  await expect(page.getByText('Wrong PIN.')).toBeVisible();
+  await expect(page.getByText('NIP incorrect.')).toBeVisible();
   await page.getByTestId('host-pin').fill('0000');
   await page.getByTestId('host-enter').click();
   await page.getByTestId('host-word-1').fill('PIZZA');
@@ -185,7 +185,7 @@ test('host panel, custom words travel via link, print view', async ({ page }) =>
   await other.getByTestId('name-input').fill('Uncle Bob');
   await other.getByTestId('join-btn').click();
   await unlock(other, 'pizza');
-  await expect(other.getByTestId('card-count')).toHaveText('1 / 5 cards');
+  await expect(other.getByTestId('card-count')).toHaveText('1 / 5 cartes');
   await ctx.close();
 });
 
@@ -193,7 +193,7 @@ test('hand rankings cheat sheet shows all 10 hands', async ({ page }) => {
   await join(page, 'Kiddo');
   await page.getByTestId('rankings-btn').click();
   const modal = page.getByTestId('rankings-modal');
-  for (const n of ['Royal Flush', 'Straight Flush', 'Four of a Kind', 'Full House', 'Flush', 'Straight', 'Three of a Kind', 'Two Pair', 'One Pair', 'High Card'])
+  for (const n of ['Quinte flush royale', 'Quinte flush', 'Carré', 'Full', 'Couleur', 'Quinte', 'Brelan', 'Double paire', 'Paire', 'Carte haute'])
     await expect(modal.getByText(n, { exact: true })).toBeVisible();
   await noHorizontalScroll(page);
 });

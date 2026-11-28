@@ -28,7 +28,7 @@ test('service worker makes the game work offline, including ?code= links', async
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await context.setOffline(true);
   await page.goto('/?code=SNACKS');
-  await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cards', { timeout: 5000 });
+  await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes', { timeout: 5000 });
   await context.setOffline(false);
 });
 
@@ -37,12 +37,12 @@ test('install button shows the right instructions per platform', async ({ page, 
   await page.getByTestId('welcome-install').click();
   const sheet = page.getByTestId('install-sheet');
   await expect(sheet).toBeVisible();
-  if (browserName === 'webkit') await expect(sheet.getByTestId('ios-steps')).toContainText('Add to Home Screen');
-  else await expect(sheet.getByTestId('generic-steps')).toContainText('Install app');
-  await expect(sheet).toContainText('Scan a Clue Card');
+  if (browserName === 'webkit') await expect(sheet.getByTestId('ios-steps')).toContainText('Sur l’écran d’accueil');
+  else await expect(sheet.getByTestId('generic-steps')).toContainText('Installer l’application');
+  await expect(sheet).toContainText('Scanner une carte');
 });
 
-test('install sheet offers the save code when the player already has cards', async ({ page }) => {
+test('install sheet offers the save code when the player already has cartes', async ({ page }) => {
   await join(page, 'Mover');
   await page.getByTestId('enter-code-btn').click();
   await page.getByTestId('code-input').fill('COUCH');
@@ -59,7 +59,7 @@ test('a fresh install can restore a saved hand from the welcome screen', async (
   await p1.getByTestId('enter-code-btn').click();
   await p1.getByTestId('code-input').fill('1955');
   await p1.getByTestId('unlock-submit').click();
-  await expect(p1.getByTestId('card-count')).toHaveText('1 / 5 cards');
+  await expect(p1.getByTestId('card-count')).toHaveText('1 / 5 cartes');
   await p1.getByTestId('menu-btn').click();
   const save = await p1.getByTestId('save-string').inputValue();
 
@@ -71,7 +71,7 @@ test('a fresh install can restore a saved hand from the welcome screen', async (
   await p2.getByTestId('check-restore').click();
   await p2.getByTestId('confirm-restore').click();
   await expect(p2.getByTestId('player-name')).toHaveText('Safari Sam');
-  await expect(p2.getByTestId('card-count')).toHaveText('1 / 5 cards');
+  await expect(p2.getByTestId('card-count')).toHaveText('1 / 5 cartes');
   await c1.close();
   await c2.close();
 });

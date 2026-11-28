@@ -1,0 +1,640 @@
+/* Pure game logic for Poker Run: decks, hand evaluation, codes, saves and the host check.
+ * No React and no browser APIs here, so the unit tests can import it directly. */
+
+/* Default station names and clues. Host customisations are shown exactly as typed. */
+const DEFAULT_NAMES = ['Coin des collations', 'Mur de photos', 'Coin du divan', 'Croupier secret 1', 'Croupier secret 2'];
+const DEFAULT_PROMPTS = [
+  'Où se cachent les trésors croustillants ? Regardez près du bol de collations !',
+  'Cherchez là où les souvenirs de famille sont accrochés au mur.',
+  'Jetez un œil là où tout le monde fait la sieste le dimanche.',
+  'Trouvez le croupier secret et racontez-lui votre meilleure blague pour obtenir son NIP 🤡',
+  'Trouvez le croupier secret nº 2 et faites-lui un compliment (ou un high five !) pour obtenir son NIP ✋',
+];
+/* The English defaults of older versions, so a host config saved back then still shows French clues. */
+const LEGACY_PROMPTS = [
+  'Where do the crunchy treasures hide? Check the snack bowl!',
+  'Look where the family memories hang on the wall.',
+  'Peek where everyone naps on a lazy Sunday.',
+  'Find the Secret Dealer and tell them your best joke for the PIN 🤡',
+  'Find Secret Dealer #2 and give them a compliment (or a high-five!) for the PIN ✋',
+];
+/** French typography: narrow no-break space before ? ! : ; » and after «. */
+export function frTypo(s) {
+  return String(s).replace(/ (?=[?!:;»])/g, '\u202F').replace(/« /g, '«\u202F');
+}
+export function stationName(i) {
+  return DEFAULT_NAMES[i];
+}
+/** Undo display-only typography (narrow no-break spaces) so stored text compares cleanly. */
+export function plainText(t) {
+  return String(t).replace(/\u202F/g, ' ');
+}
+export function isDefaultPrompt(cfg, i) {
+  const p = plainText(cfg.prompts[i]);
+  return p === DEFAULT_PROMPTS[i] || p === LEGACY_PROMPTS[i];
+}
+/** A station clue: the default one, unless the host wrote their own. */
+export function stationPrompt(cfg, i) {
+  return frTypo(isDefaultPrompt(cfg, i) ? DEFAULT_PROMPTS[i] : cfg.prompts[i]);
+}
+
+/* =====================================================================
+ * 1. PURE GAME LOGIC (exported for unit tests)
+ * ===================================================================== */
+
+export const SUITS = ['S', 'H', 'D', 'C'];
+const RANK_CHARS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'];
+const RANK_FROM_CHAR = Object.fromEntries(RANK_CHARS.map((c, i) => [c, i + 2]));
+const RANK_WORD = { 14: 'as', 13: 'roi', 12: 'dame', 11: 'valet' };
+const RANK_PLURAL = { 14: 'as', 13: 'rois', 12: 'dames', 11: 'valets' };
+const SUIT_NAME = { S: 'pique', H: 'cœur', D: 'carreau', C: 'trèfle' };
+/* Letters printed on French cards: R(oi), D(ame), V(alet), A(s). */
+const FACE_LETTER = { 14: 'A', 13: 'R', 12: 'D', 11: 'V', 10: '10' };
+
+export const DEFAULT_SALT = 'FAMILY-POKER-2026';
+
+export const DEFAULT_CONFIG = {
+  words: ['SNACKS', 'PHOTOS', 'COUCH'],
+  pins: ['1955', '2026'],
+  names: DEFAULT_NAMES,
+  prompts: DEFAULT_PROMPTS,
+  salt: DEFAULT_SALT,
+  baseUrl: '',
+  dealerMode: 'shared', // 'shared' = one PIN for everyone; 'personal' = each player gets their own dealer code
+  tradeLimit: 2, // trades per player, each with a different partner
+};
+
+export function cyrb128(str) {
+  let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
+  for (let i = 0, k; i < str.length; i++) {
+    k = str.charCodeAt(i);
+    h1 = h2 ^ Math.imul(h1 ^ k, 597399067);
+    h2 = h3 ^ Math.imul(h2 ^ k, 2869860233);
+    h3 = h4 ^ Math.imul(h3 ^ k, 951274213);
+    h4 = h1 ^ Math.imul(h4 ^ k, 2716044179);
+  }
+  h1 = Math.imul(h3 ^ (h1 >>> 18), 597399067);
+  h2 = Math.imul(h4 ^ (h2 >>> 22), 2869860233);
+  h3 = Math.imul(h1 ^ (h3 >>> 17), 951274213);
+  h4 = Math.imul(h2 ^ (h4 >>> 19), 2716044179);
+  h1 ^= h2 ^ h3 ^ h4;
+  h2 ^= h1;
+  h3 ^= h1;
+  h4 ^= h1;
+  return [h1 >>> 0, h2 >>> 0, h3 >>> 0, h4 >>> 0];
+}
+
+function mulberry32(a) {
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function normalizeName(name) {
+  return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+export function fullDeck() {
+  const d = [];
+  for (const s of SUITS) for (const r of RANK_CHARS) d.push(r + s);
+  return d;
+}
+
+/** Deterministic, fair Fisher–Yates shuffle seeded by player name + salt. */
+export function shuffledDeck(name, salt = DEFAULT_SALT) {
+  const rand = mulberry32(cyrb128(normalizeName(name) + '|' + salt)[0]);
+  const deck = fullDeck();
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+/** Draw the next card from the player's own deck that they don't hold and never gave away. */
+export function drawNext(player, salt = DEFAULT_SALT) {
+  const deck = shuffledDeck(player.name, salt);
+  let pos = player.deckPos || 0;
+  const held = new Set([...(player.slots || []).filter(Boolean), ...(player.given || []), ...(player.discarded || [])]);
+  while (pos < deck.length) {
+    const c = deck[pos++];
+    if (!held.has(c)) return { card: c, deckPos: pos };
+  }
+  return { card: null, deckPos: pos };
+}
+
+export function parseCard(id) {
+  return { r: RANK_FROM_CHAR[id[0]], s: id[1] };
+}
+/** The rank as printed on a French card face: A, R, D, V, 10…2. */
+export function rankLabel(r) {
+  return FACE_LETTER[r] || String(r);
+}
+function rankWord(r) {
+  return RANK_WORD[r] || String(r);
+}
+function rankPlural(r) {
+  return RANK_PLURAL[r] || String(r);
+}
+/** "de rois" / "d’as" / "de 8". */
+function deRank(r) {
+  const p = rankPlural(r);
+  return /^[aeiou]/i.test(p) ? `d’${p}` : `de ${p}`;
+}
+/** "à l’as" / "au roi" / "au 10". */
+function auRank(r) {
+  const w = rankWord(r);
+  return /^[aeiou]/i.test(w) ? `à l’${w}` : `au ${w}`;
+}
+/** "Dame de cœur". */
+export function cardName(id) {
+  const { r, s } = parseCard(id);
+  const n = `${rankWord(r)} de ${SUIT_NAME[s]}`;
+  return n.charAt(0).toUpperCase() + n.slice(1);
+}
+/** Short label for a card in running text: "R♥", "10♠". */
+export function cardShort(id) {
+  const { r, s } = parseCard(id);
+  return rankLabel(r) + { S: '♠', H: '♥', D: '♦', C: '♣' }[s];
+}
+
+export const CATEGORY_NAMES = ['Carte haute', 'Paire', 'Double paire', 'Brelan', 'Quinte', 'Couleur', 'Full', 'Carré', 'Quinte flush', 'Quinte flush royale'];
+export function categoryName(cat) {
+  return CATEGORY_NAMES[cat];
+}
+
+/** Localised names for made hands and draws (also used for 1–4 card hands). */
+function madeTitle(kind, a, b) {
+  switch (kind) {
+    case 'royal':
+      return 'Quinte flush royale';
+    case 'sflush':
+      return `Quinte flush ${auRank(a)}`;
+    case 'quads':
+      return `Carré ${deRank(a)}`;
+    case 'full':
+      return `Full aux ${rankPlural(a)} par les ${rankPlural(b)}`;
+    case 'flush':
+      return `Couleur ${auRank(a)}`;
+    case 'straight':
+      return `Quinte ${auRank(a)}`;
+    case 'trips':
+      return `Brelan ${deRank(a)}`;
+    case 'twopair':
+      return `Double paire, ${rankPlural(a)} et ${rankPlural(b)}`;
+    case 'pair':
+      return `Paire ${deRank(a)}`;
+    case 'high':
+      return `Carte haute\u202F: ${rankWord(a)}`;
+    case 'none':
+      return 'Aucune carte';
+    case 'flush4':
+      return 'Presque une couleur (4 cartes)';
+    case 'oesd':
+      return 'Presque une quinte (2 façons)';
+    case 'sdraw':
+      return 'Presque une quinte';
+    case 'flush3':
+      return '3 cartes de même couleur';
+    default:
+      return '';
+  }
+}
+
+function groupRanks(ranks) {
+  const counts = {};
+  for (const r of ranks) counts[r] = (counts[r] || 0) + 1;
+  return Object.entries(counts)
+    .map(([r, n]) => ({ r: +r, n }))
+    .sort((a, b) => b.n - a.n || b.r - a.r);
+}
+
+function straightHigh(ranks) {
+  const u = [...new Set(ranks)].sort((a, b) => b - a);
+  if (u.length !== 5) return 0;
+  if (u[0] - u[4] === 4) return u[0];
+  if (u.join(',') === '14,5,4,3,2') return 5;
+  return 0;
+}
+
+/** Category + tiebreak key from 5 ranks and a flush flag. */
+export function evalRanks(ranks, isFlush) {
+  const g = groupRanks(ranks);
+  const sh = straightHigh(ranks);
+  const desc = [...ranks].sort((a, b) => b - a);
+  if (sh && isFlush) return { cat: 8, key: [8, sh] };
+  if (g[0].n === 4) return { cat: 7, key: [7, g[0].r, g[1].r] };
+  if (g[0].n === 3 && g[1].n === 2) return { cat: 6, key: [6, g[0].r, g[1].r] };
+  if (isFlush) return { cat: 5, key: [5, ...desc] };
+  if (sh) return { cat: 4, key: [4, sh] };
+  if (g[0].n === 3) return { cat: 3, key: [3, g[0].r, g[1].r, g[2].r] };
+  if (g[0].n === 2 && g[1].n === 2) return { cat: 2, key: [2, g[0].r, g[1].r, g[2].r] };
+  if (g[0].n === 2) return { cat: 1, key: [1, g[0].r, g[1].r, g[2].r, g[3].r] };
+  return { cat: 0, key: [0, ...desc] };
+}
+
+function keyNum(key) {
+  const k = [...key];
+  while (k.length < 6) k.push(0);
+  return k.reduce((n, x) => n * 15 + x, 0);
+}
+
+/** Every distinct 5-card hand class, ordered weakest → strongest (7,462 classes). */
+const CLASS_INDEX = (() => {
+  const keys = new Set();
+  for (let a = 2; a <= 14; a++)
+    for (let b = a; b <= 14; b++)
+      for (let c = b; c <= 14; c++)
+        for (let d = c; d <= 14; d++)
+          for (let e = d; e <= 14; e++) {
+            if (a === e) continue; // five of a kind is impossible
+            const ranks = [a, b, c, d, e];
+            keys.add(keyNum(evalRanks(ranks, false).key));
+            if (a < b && b < c && c < d && d < e) keys.add(keyNum(evalRanks(ranks, true).key));
+          }
+  const sorted = [...keys].sort((x, y) => x - y);
+  return { map: new Map(sorted.map((k, i) => [k, i])), count: sorted.length };
+})();
+export const HAND_CLASS_COUNT = CLASS_INDEX.count;
+
+const CAT_KIND = ['high', 'pair', 'twopair', 'trips', 'straight', 'flush', 'full', 'quads', 'sflush', 'royal'];
+function titleFor(cat, key) {
+  return madeTitle(CAT_KIND[cat], key[1], key[2]);
+}
+
+/** Official evaluation of a complete 5-card hand. Score 0–9999, unique per hand class. */
+export function evaluate5(ids) {
+  const cards = ids.map(parseCard);
+  const isFlush = cards.every((c) => c.s === cards[0].s);
+  const { cat, key } = evalRanks(cards.map((c) => c.r), isFlush);
+  const idx = CLASS_INDEX.map.get(keyNum(key));
+  const score = Math.floor((idx * 9999) / (CLASS_INDEX.count - 1));
+  const displayCat = cat === 8 && key[1] === 14 ? 9 : cat;
+  return { cat: displayCat, title: titleFor(displayCat, key), score, category: categoryName(displayCat) };
+}
+
+/** Live label for 0–5 cards, e.g. "Pair of Queens" or "4-Card Flush Draw". */
+export function describeHand(ids) {
+  const cards = ids.filter(Boolean);
+  const T = (kind, a, b) => madeTitle(kind, a, b);
+  if (cards.length === 0) return { title: T('none'), cat: -1, made: false };
+  if (cards.length === 5) {
+    const e = evaluate5(cards);
+    return { title: e.title, cat: e.cat, made: e.cat >= 1, score: e.score };
+  }
+  const parsed = cards.map(parseCard);
+  const ranks = parsed.map((c) => c.r);
+  const g = groupRanks(ranks);
+  if (g[0].n === 4) return { title: T('quads', g[0].r), cat: 7, made: true };
+  if (g[0].n === 3) return { title: T('trips', g[0].r), cat: 3, made: true };
+  if (g[0].n === 2 && g[1] && g[1].n === 2)
+    return { title: T('twopair', g[0].r, g[1].r), cat: 2, made: true };
+  if (g[0].n === 2) return { title: T('pair', g[0].r), cat: 1, made: true };
+  const sameSuit = parsed.every((c) => c.s === parsed[0].s);
+  if (cards.length === 4 && sameSuit) return { title: T('flush4'), cat: 0, made: false };
+  if (cards.length === 4) {
+    const u = [...ranks].sort((a, b) => b - a);
+    const span = u[0] - u[3];
+    if (span === 3 && u[0] < 14 && u[3] > 2) return { title: T('oesd'), cat: 0, made: false };
+    const low = u.map((r) => (r === 14 ? 1 : r)).sort((a, b) => b - a);
+    if (span <= 4 || low[0] - low[3] <= 4) return { title: T('sdraw'), cat: 0, made: false };
+  }
+  if (cards.length === 3 && sameSuit) return { title: T('flush3'), cat: 0, made: false };
+  return { title: T('high', Math.max(...ranks)), cat: 0, made: false };
+}
+
+/** Which cards make up the hand (for gold highlights). */
+export function keyCards(ids) {
+  const cards = ids.filter(Boolean);
+  if (cards.length === 5) {
+    const { cat } = evaluate5(cards);
+    if ([4, 5, 6, 8, 9].includes(cat)) return new Set(cards);
+  }
+  const g = groupRanks(cards.map((c) => parseCard(c).r)).filter((x) => x.n >= 2).map((x) => x.r);
+  return new Set(cards.filter((c) => g.includes(parseCard(c).r)));
+}
+
+/* ---------- Trade codes: rank + suit + check digit ---------- */
+
+function checkDigit(str) {
+  return cyrb128(str)[1] % 10;
+}
+export function offerCode(card) {
+  return card + checkDigit('OFFER|' + card);
+}
+export function returnCode(returnCard, offeredCard) {
+  return returnCard + checkDigit('RETURN|' + returnCard + '|' + offeredCard);
+}
+export function formatCode(code) {
+  return code ? `${code.slice(0, 2)}-${code.slice(2)}` : '';
+}
+/** Normalise what a player typed: case, dashes, spaces, "10" → T, suit symbols. */
+export function normalizeCodeInput(input) {
+  return String(input || '')
+    .toUpperCase()
+    .replace(/♠|♤/g, 'S')
+    .replace(/♥|♡/g, 'H')
+    .replace(/♦|♢/g, 'D')
+    .replace(/♣|♧/g, 'C')
+    .replace(/[\s\-_.·]/g, '')
+    .replace(/^10/, 'T')
+    .replace(/^0/, 'T');
+}
+function splitCode(input) {
+  const s = normalizeCodeInput(input);
+  if (!/^[2-9TJQKA][SHDC][0-9]$/.test(s)) return null;
+  return { card: s.slice(0, 2), digit: +s[2] };
+}
+export function parseOfferCode(input) {
+  const p = splitCode(input);
+  if (!p || checkDigit('OFFER|' + p.card) !== p.digit) return null;
+  return p.card;
+}
+export function parseReturnCode(input, offeredCard) {
+  const p = splitCode(input);
+  if (!p || checkDigit('RETURN|' + p.card + '|' + offeredCard) !== p.digit) return null;
+  return p.card;
+}
+
+/* ---------- Base64url helpers (UTF-8 safe) ---------- */
+
+function bytesToB64u(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64uToBytes(str) {
+  const b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64 + '==='.slice((b64.length + 3) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+/* ---------- Host config sharing (?g=) ---------- */
+
+const XOR_KEY = 'POKER-RUN';
+function xorBytes(bytes) {
+  return bytes.map((b, i) => b ^ XOR_KEY.charCodeAt(i % XOR_KEY.length));
+}
+export function isCustomConfig(cfg) {
+  return (
+    cfg.words.join('|') !== DEFAULT_CONFIG.words.join('|') ||
+    cfg.pins.join('|') !== DEFAULT_CONFIG.pins.join('|') ||
+    cfg.salt !== DEFAULT_CONFIG.salt ||
+    (cfg.dealerMode || 'shared') !== DEFAULT_CONFIG.dealerMode ||
+    (cfg.tradeLimit || 2) !== DEFAULT_CONFIG.tradeLimit ||
+    cfg.prompts[3] !== DEFAULT_CONFIG.prompts[3] ||
+    cfg.prompts[4] !== DEFAULT_CONFIG.prompts[4]
+  );
+}
+export function encodeConfig(cfg) {
+  const o = { w: cfg.words, p: cfg.pins, s: cfg.salt };
+  if (cfg.dealerMode === 'personal') o.m = 'p';
+  if ((cfg.tradeLimit || 2) !== 2) o.t = cfg.tradeLimit;
+  if (cfg.prompts[3] !== DEFAULT_CONFIG.prompts[3] || cfg.prompts[4] !== DEFAULT_CONFIG.prompts[4])
+    o.d = [cfg.prompts[3], cfg.prompts[4]];
+  return bytesToB64u(xorBytes(new TextEncoder().encode(JSON.stringify(o))));
+}
+export function decodeConfig(str, base = DEFAULT_CONFIG) {
+  try {
+    const o = JSON.parse(new TextDecoder().decode(xorBytes(b64uToBytes(str))));
+    if (!Array.isArray(o.w) || o.w.length !== 3 || !Array.isArray(o.p) || o.p.length !== 2) return null;
+    if (!o.w.every((w) => typeof w === 'string' && w.trim())) return null;
+    if (!o.p.every((p) => /^\d{4}$/.test(p))) return null;
+    const prompts = [...base.prompts];
+    if (Array.isArray(o.d) && o.d.length === 2) {
+      prompts[3] = String(o.d[0]);
+      prompts[4] = String(o.d[1]);
+    }
+    return { words: o.w.map(String), pins: o.p.map(String), salt: String(o.s || DEFAULT_SALT), prompts, dealerMode: o.m === 'p' ? 'personal' : 'shared', tradeLimit: [1, 2, 3].includes(o.t) ? o.t : 2 };
+  } catch {
+    return null;
+  }
+}
+
+/* ---------- Station matching ---------- */
+
+export function normalizeWord(s) {
+  return String(s || '').trim().toUpperCase().replace(/\s+/g, '');
+}
+export const MASTER_PIN = -2;
+/** Returns station index 0–4, -1 for no match, or MASTER_PIN when a dealer's own PIN is typed in personal mode. */
+export function matchStation(input, cfg, playerName = '') {
+  const w = normalizeWord(input);
+  if (!w) return -1;
+  for (let i = 0; i < 3; i++) if (w === normalizeWord(cfg.words[i])) return i;
+  if (/^\d{4}$/.test(w)) {
+    if (cfg.dealerMode !== 'personal') {
+      for (let j = 0; j < 2; j++) if (w === cfg.pins[j]) return 3 + j;
+    } else {
+      if (playerName) for (let j = 0; j < 2; j++) if (w === dealerCode(j, playerName, cfg)) return 3 + j;
+      if (cfg.pins.includes(w)) return MASTER_PIN;
+    }
+  }
+  return -1;
+}
+
+/** Turn a scanned QR payload into { code, g }: a game URL (?code=&g=) or a bare word/PIN. */
+export function codeFromScan(text) {
+  const t = String(text || '').trim();
+  if (!t) return null;
+  if (/^https?:\/\//i.test(t)) {
+    try {
+      const u = new URL(t);
+      const code = u.searchParams.get('code');
+      const g = u.searchParams.get('g');
+      if (code) return { code: normalizeWord(code), g: g || null };
+      if (g) return { code: null, g };
+    } catch {
+      /* not a URL after all */
+    }
+    return null;
+  }
+  const w = normalizeWord(t);
+  return /^[A-Z0-9]{2,16}$/.test(w) ? { code: w, g: null } : null;
+}
+
+/* ---------- Fair play: dealer codes, trade receipts, QR payloads, hand check ---------- */
+
+/** Name as the dealer might type it: case, spaces and accents don't matter ("Pépère" = "pepere"). */
+export function dealerName(name) {
+  return normalizeName(name)
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
+}
+/** A dealer's personal 4-digit code for one player (never equal to the dealer's own PIN). */
+export function dealerCode(j, name, cfg) {
+  let n = cyrb128(`DEALER|${j}|${dealerName(name)}|${cfg.pins[j]}|${cfg.salt}`)[3] % 10000;
+  let code = String(n).padStart(4, '0');
+  while (cfg.pins.includes(code)) {
+    n = (n + 1) % 10000;
+    code = String(n).padStart(4, '0');
+  }
+  return code;
+}
+/** Short code both trading phones show; the host matches them in pairs. */
+export function tradeReceipt(offeredCard, returnedCard) {
+  return cyrb128(`RECEIPT|${offeredCard}|${returnedCard}`)[0].toString(36).toUpperCase().padStart(4, '0').slice(-4);
+}
+
+const QR_PREFIX = { offer: 'POKERRUN-OFFER:', return: 'POKERRUN-RETURN:', player: 'POKERRUN-PLAYER:', hand: 'POKERRUN-HAND:', hello: 'POKERRUN-HELLO:' };
+export function qrPayload(kind, value) {
+  return QR_PREFIX[kind] + value;
+}
+/** "code|name" pieces used in trade and hello QR codes. */
+export function packParts(...parts) {
+  return parts.map((x) => encodeURIComponent(String(x ?? ''))).join('|');
+}
+export function unpackParts(value) {
+  return String(value || '')
+    .split('|')
+    .map((x) => {
+      try {
+        return decodeURIComponent(x);
+      } catch {
+        return x;
+      }
+    });
+}
+/** Read one of our QR payloads; returns the value or null. Also accepts a bare value for codes. */
+export function readQr(kind, text) {
+  const t = String(text || '').trim();
+  if (t.startsWith(QR_PREFIX[kind])) return t.slice(QR_PREFIX[kind].length);
+  if (kind === 'hand' && /^PR1-/i.test(t)) return t;
+  if ((kind === 'offer' || kind === 'return') && /^[0-9A-Z]{2,3}[-\s]?\d$/i.test(t)) return t;
+  return null;
+}
+
+/** Hello code a player shows at Meet & Greet; proves you actually met them (host can re-check it). */
+export function helloCode(name, salt = DEFAULT_SALT) {
+  return cyrb128(`HELLO|${dealerName(name)}|${salt}`)[2].toString(36).toUpperCase().padStart(4, '0').slice(-4);
+}
+export const HELLOS_FOR_JOKER = 3;
+
+/** Bring older saved hands (single `trade` object) up to the multi-trade shape. */
+export function normalizePlayer(p) {
+  if (!p) return p;
+  const out = { given: [], deckPos: 0, discarded: [], met: [], joker: null, ...p };
+  const legacy = out.trade || {};
+  if (!Array.isArray(out.trades) || (!out.trades.length && legacy.used && legacy.got)) {
+    const t = legacy;
+    out.trades = t.used && t.got ? [{ role: t.role || 'A', partner: t.partner || '', gave: t.gave, got: t.got, receipt: t.receipt || tradeReceipt(t.role === 'B' ? t.got : t.gave, t.role === 'B' ? t.gave : t.got) }] : [];
+    out.trade = t.offer ? { offer: t.offer } : t.used && t.role === 'B' && t.returnCode && !t.bDone ? { pending: { returnCode: t.returnCode, receipt: t.receipt, gave: t.gave, got: t.got, slot: t.slot, partner: '' } } : {};
+  }
+  if (!out.trade || typeof out.trade !== 'object') out.trade = {};
+  return out;
+}
+
+/**
+ * Recompute a hand from the player's own shuffled deck. Every card the player ever held
+ * (hand + traded away + discarded with the Joker) must come from their deck in draw order,
+ * or from a trade. Also checks the number of trades, distinct partners and Meet & Greet codes.
+ */
+export function verifyHand(p0, salt = DEFAULT_SALT, tradeLimit = 2) {
+  const p = normalizePlayer(p0);
+  const problems = [];
+  const deck = shuffledDeck(p.name, salt);
+  const pos = Number(p.deckPos) || 0;
+  if (pos < 0 || pos > 52) problems.push('deck');
+  const early = new Set(deck.slice(0, pos));
+  const slots = (p.slots || []).filter(Boolean);
+  const holdings = [...slots, ...(p.given || []), ...(p.discarded || [])];
+  const count = (arr) => arr.reduce((m, c) => m.set(c, (m.get(c) || 0) + 1), new Map());
+  const held = count(holdings);
+  const received = count(p.trades.map((t) => t.got));
+  for (const [c, n] of held) if (n > (early.has(c) ? 1 : 0) + (received.get(c) || 0)) problems.push('cards');
+  for (const c of early) if (!held.has(c)) problems.push('cards'); // a card drawn from the deck that vanished
+  if (new Set(slots).size !== slots.length) problems.push('cards');
+  if ((p.given || []).length !== p.trades.length) problems.push('cards');
+  if (p.trades.length > tradeLimit) problems.push('trades');
+  const partners = p.trades.map((t) => dealerName(t.partner || '')).filter(Boolean);
+  if (new Set(partners).size !== partners.length) problems.push('partners');
+  const met = p.met || [];
+  const metNames = met.map((m) => dealerName(m.n));
+  if (met.some((m) => m.c !== helloCode(m.n, salt)) || new Set(metNames).size !== metNames.length || metNames.includes(dealerName(p.name)))
+    problems.push('met');
+  if ((p.discarded || []).length > 1 || ((p.discarded || []).length && met.length < HELLOS_FOR_JOKER)) problems.push('joker');
+  return { ok: problems.length === 0, problems: [...new Set(problems)] };
+}
+
+/* ---------- Backup / restore save string ---------- */
+
+function chk(str) {
+  return (cyrb128('SAVE|' + str)[2] % 1296).toString(36).toUpperCase().padStart(2, '0');
+}
+export function newPlayer(name, avatar) {
+  return {
+    name: String(name).trim().slice(0, 24),
+    avatar,
+    slots: [null, null, null, null, null],
+    deckPos: 0,
+    given: [],
+    trade: {},
+    trades: [],
+    met: [],
+    discarded: [],
+    showdownSeen: false,
+  };
+}
+function compactTrade(t) {
+  if (!t) return {};
+  if (t.offer) return { offer: t.offer };
+  if (t.pending) return { pending: { ...t.pending, before: undefined } };
+  return {};
+}
+export function encodeSave(player, cfg) {
+  const o = {
+    v: 1,
+    n: player.name,
+    a: player.avatar,
+    s: player.slots.map((c) => c || '--').join(''),
+    p: player.deckPos,
+    g: (player.given || []).join(''),
+    t: compactTrade(player.trade),
+    x: player.trades || [],
+  };
+  if ((player.discarded || []).length) o.d = player.discarded.join('');
+  if ((player.met || []).length) o.m = player.met;
+  if (player.joinNo > 1) o.j = player.joinNo;
+  if (cfg && isCustomConfig(cfg)) o.c = encodeConfig(cfg);
+  const body = bytesToB64u(new TextEncoder().encode(JSON.stringify(o)));
+  return `PR1-${body}-${chk(body)}`;
+}
+export function decodeSave(str) {
+  const m = String(str || '').replace(/\s+/g, '').match(/^PR1-([A-Za-z0-9_-]+)-([A-Z0-9]{2})$/i);
+  if (!m || chk(m[1]) !== m[2].toUpperCase()) return null;
+  try {
+    const o = JSON.parse(new TextDecoder().decode(b64uToBytes(m[1])));
+    if (o.v !== 1 || typeof o.n !== 'string' || typeof o.s !== 'string' || o.s.length !== 10) return null;
+    const valid = new Set(fullDeck());
+    const slots = [];
+    for (let i = 0; i < 5; i++) {
+      const c = o.s.slice(i * 2, i * 2 + 2);
+      if (c === '--') slots.push(null);
+      else if (valid.has(c)) slots.push(c);
+      else return null;
+    }
+    const given = (o.g || '').match(/.{2}/g) || [];
+    const player = {
+      name: o.n,
+      avatar: o.a || '🙂',
+      slots,
+      deckPos: Number(o.p) || 0,
+      given: given.filter((c) => valid.has(c)),
+      trade: o.t && typeof o.t === 'object' ? o.t : {},
+      showdownSeen: slots.every(Boolean),
+      joinNo: Number(o.j) || 1,
+      discarded: ((o.d || '').match(/.{2}/g) || []).filter((c) => valid.has(c)),
+      met: Array.isArray(o.m) ? o.m.filter((m) => m && typeof m.n === 'string') : [],
+    };
+    if (Array.isArray(o.x)) player.trades = o.x.filter((t) => t && valid.has(t.got) && valid.has(t.gave));
+    return { player: normalizePlayer(player), config: o.c ? decodeConfig(o.c) : null };
+  } catch {
+    return null;
+  }
+}
