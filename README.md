@@ -5,6 +5,7 @@ A phone-first web game for an indoor family poker run. Players find 5 stations a
 - **100% client-side.** There's no server, no accounts and no external APIs. Progress lives in each phone's `localStorage`.
 - **One file.** `npm run build` produces a single self-contained `dist/index.html`, with React, Tailwind, icons, fonts and the QR encoder/scanner all inlined. Next to it go the install files: `manifest.webmanifest`, `sw.js` and `icons/`.
 - **Installable.** Players can add the game to their home screen. It then opens full-screen and works offline.
+- **Bilingual: English and French.** The game starts in the phone's language, and players can switch any time with the **EN | FR** toggle on the welcome screen or in ☰ Settings. Every screen and hand name is translated (e.g. "Full aux Valets par les 4"), and printed clue cards show both languages.
 - **iOS + Android.** It's tested on WebKit (iPhone SE / 14) and Chromium (Pixel 7 / Galaxy S9+ at 320 px wide).
 
 **Live:** https://ericgarant.github.io/poker-run/ (deployed from `main` by GitHub Actions)
@@ -31,6 +32,13 @@ A phone-first web game for an indoor family poker run. Players find 5 stations a
    - Tap **Celebrate Winner 🎉** for confetti.
 
 Default codes: `SNACKS`, `PHOTOS`, `COUCH`, Dealer 1 `1955`, Dealer 2 `2026`. This repo is public, so anyone can read these in the source. Change them in the Host Panel if your family reads GitHub.
+
+### Languages
+
+- Each phone picks its own language, so an English phone and a French phone can trade with each other.
+- **Trade codes always use the English card letters**, so they match between phones: K = Roi, Q = Dame, J = Valet, T = 10, S = Pique, H = Cœur, D = Carreau, C = Trèfle. The French screens explain this next to the code.
+- Hand scores are the same in both languages.
+- The default station clues are translated automatically. A clue the host writes is shown exactly as typed, so write custom clues in both languages if your family needs them.
 
 ### How custom settings reach players' phones
 

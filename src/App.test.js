@@ -13,7 +13,11 @@ import {
   evaluate5,
   formatCode,
   fullDeck,
+  _STRINGS,
+  cardName,
   codeFromScan,
+  stationPrompt,
+  tr,
   matchStation,
   newPlayer,
   offerCode,
@@ -195,5 +199,49 @@ describe('QR scanning', () => {
     const r = codeFromScan(hit.data);
     expect(r.code).toBe('SNACKS');
     expect(decodeConfig(r.g).words).toEqual(['PIZZA', 'TACOS', 'BEANS']);
+  });
+});
+
+describe('français', () => {
+  const fr = (x) => evaluate5(h(x), 'fr').title;
+  it('names every hand in French', () => {
+    expect(fr('AS KS QS JS TS')).toBe('Quinte flush royale');
+    expect(fr('9H 8H 7H 6H 5H')).toBe('Quinte flush, hauteur 9');
+    expect(fr('7C 7D 7H 7S KD')).toBe('Carré de 7');
+    expect(fr('JS JH JD 4C 4S')).toBe('Full aux Valets par les 4');
+    expect(fr('AD JD 8D 6D 2D')).toBe('Couleur, hauteur As');
+    expect(fr('TC 9D 8S 7H 6C')).toBe('Quinte, hauteur 10');
+    expect(fr('AS AH AD KC 3S')).toBe('Brelan d’As');
+    expect(fr('KH KC 7D 7S 2H')).toBe('Double paire, Rois et 7');
+    expect(fr('QS QD 9C 5H 3D')).toBe('Paire de Dames');
+    expect(fr('AH JC 8D 5S 2C')).toBe('Hauteur As');
+    expect(evaluate5(h('AS KS QS JS TS'), 'fr').category).toBe('Quinte flush royale');
+    // score never depends on language
+    expect(evaluate5(h('JS JH JD 4C 4S'), 'fr').score).toBe(evaluate5(h('JS JH JD 4C 4S'), 'en').score);
+  });
+  it('labels partial hands and cards in French', () => {
+    expect(describeHand([], 'fr').title).toBe('Aucune carte');
+    expect(describeHand(h('2H 9H JH KH'), 'fr').title).toBe('Tirage couleur (4 cartes)');
+    expect(describeHand(h('5S 6D 7C 8H'), 'fr').title).toBe('Tirage quinte ouvert');
+    expect(describeHand(['QS', null, 'QD'], 'fr').title).toBe('Paire de Dames');
+    expect(cardName('QH', 'fr')).toBe('Dame de Cœur');
+    expect(cardName('AS', 'fr')).toBe('As de Pique');
+    expect(cardName('TD', 'en')).toBe('10 of Diamonds');
+  });
+  it('has a French string for every key, with the same placeholders', () => {
+    const ph = (x) => (x.match(/\{\w+\}|\[\[\w+\]\]/g) || []).sort().join(',');
+    for (const [key, [en, frStr]] of Object.entries(_STRINGS)) {
+      if (key === 'tradeCodeNote') continue; // French-only note
+      expect(frStr, key).toBeTruthy();
+      expect(ph(frStr), key).toBe(ph(en));
+    }
+    expect(tr('cardsCount', { n: 2 }, 'fr')).toBe('2 / 5 cartes');
+    expect(tr('cardsCount', { n: 2 }, 'en')).toBe('2 / 5 cards');
+  });
+  it('shows default prompts in the reader’s language but keeps custom ones as typed', () => {
+    expect(stationPrompt(DEFAULT_CONFIG, 3, 'fr')).toContain('Croupier secret');
+    expect(stationPrompt(DEFAULT_CONFIG, 3, 'en')).toContain('Secret Dealer');
+    const custom = { ...DEFAULT_CONFIG, prompts: [...DEFAULT_CONFIG.prompts.slice(0, 3), 'Chante une chanson', DEFAULT_CONFIG.prompts[4]] };
+    expect(stationPrompt(custom, 3, 'en')).toBe('Chante une chanson');
   });
 });
