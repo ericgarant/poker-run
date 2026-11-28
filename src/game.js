@@ -60,7 +60,6 @@ export const DEFAULT_CONFIG = {
   prompts: DEFAULT_PROMPTS,
   salt: DEFAULT_SALT,
   baseUrl: '',
-  dealerMode: 'shared', // 'shared' = one PIN for everyone; 'personal' = each player gets their own dealer code
   tradeLimit: 2, // trades per player, each with a different partner
 };
 
@@ -474,7 +473,6 @@ export function isCustomConfig(cfg) {
     cfg.words.join('|') !== DEFAULT_CONFIG.words.join('|') ||
     cfg.pins.join('|') !== DEFAULT_CONFIG.pins.join('|') ||
     cfg.salt !== DEFAULT_CONFIG.salt ||
-    (cfg.dealerMode || 'shared') !== DEFAULT_CONFIG.dealerMode ||
     (cfg.tradeLimit || 2) !== DEFAULT_CONFIG.tradeLimit ||
     cfg.prompts[3] !== DEFAULT_CONFIG.prompts[3] ||
     cfg.prompts[4] !== DEFAULT_CONFIG.prompts[4]
@@ -482,7 +480,6 @@ export function isCustomConfig(cfg) {
 }
 export function encodeConfig(cfg) {
   const o = { w: cfg.words, p: cfg.pins, s: cfg.salt };
-  if (cfg.dealerMode === 'personal') o.m = 'p';
   if ((cfg.tradeLimit || 2) !== 2) o.t = cfg.tradeLimit;
   if (cfg.prompts[3] !== DEFAULT_CONFIG.prompts[3] || cfg.prompts[4] !== DEFAULT_CONFIG.prompts[4])
     o.d = [cfg.prompts[3], cfg.prompts[4]];
@@ -499,7 +496,7 @@ export function decodeConfig(str, base = DEFAULT_CONFIG) {
       prompts[3] = String(o.d[0]);
       prompts[4] = String(o.d[1]);
     }
-    return { words: o.w.map(String), pins: o.p.map(String), salt: String(o.s || DEFAULT_SALT), prompts, dealerMode: o.m === 'p' ? 'personal' : 'shared', tradeLimit: [1, 2, 3].includes(o.t) ? o.t : 2 };
+    return { words: o.w.map(String), pins: o.p.map(String), salt: String(o.s || DEFAULT_SALT), prompts, tradeLimit: [1, 2, 3].includes(o.t) ? o.t : 2 };
   } catch {
     return null;
   }
@@ -510,20 +507,12 @@ export function decodeConfig(str, base = DEFAULT_CONFIG) {
 export function normalizeWord(s) {
   return String(s || '').trim().toUpperCase().replace(/\s+/g, '');
 }
-export const MASTER_PIN = -2;
-/** Returns station index 0–4, -1 for no match, or MASTER_PIN when a dealer's own PIN is typed in personal mode. */
-export function matchStation(input, cfg, playerName = '') {
+/** Returns station index 0–4, or -1 for no match. Each Secret Dealer has one PIN, the same for every player. */
+export function matchStation(input, cfg) {
   const w = normalizeWord(input);
   if (!w) return -1;
   for (let i = 0; i < 3; i++) if (w === normalizeWord(cfg.words[i])) return i;
-  if (/^\d{4}$/.test(w)) {
-    if (cfg.dealerMode !== 'personal') {
-      for (let j = 0; j < 2; j++) if (w === cfg.pins[j]) return 3 + j;
-    } else {
-      if (playerName) for (let j = 0; j < 2; j++) if (w === dealerCode(j, playerName, cfg)) return 3 + j;
-      if (cfg.pins.includes(w)) return MASTER_PIN;
-    }
-  }
+  if (/^\d{4}$/.test(w)) for (let j = 0; j < 2; j++) if (w === cfg.pins[j]) return 3 + j;
   return -1;
 }
 
@@ -555,16 +544,6 @@ export function dealerName(name) {
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '');
 }
-/** A dealer's personal 4-digit code for one player (never equal to the dealer's own PIN). */
-export function dealerCode(j, name, cfg) {
-  let n = cyrb128(`DEALER|${j}|${dealerName(name)}|${cfg.pins[j]}|${cfg.salt}`)[3] % 10000;
-  let code = String(n).padStart(4, '0');
-  while (cfg.pins.includes(code)) {
-    n = (n + 1) % 10000;
-    code = String(n).padStart(4, '0');
-  }
-  return code;
-}
 /** Short code both trading phones show; the host matches them in pairs. */
 export function tradeReceipt(offeredCard, returnedCard) {
   return cyrb128(`RECEIPT|${offeredCard}|${returnedCard}`)[0].toString(36).toUpperCase().padStart(4, '0').slice(-4);
@@ -575,7 +554,6 @@ const QR_PREFIX = {
   answer: 'POKERRUN-ANSWER:',
   confirm: 'POKERRUN-CONFIRM:',
   return: 'POKERRUN-RETURN:', // older versions only: recognised so we can say "update the app"
-  player: 'POKERRUN-PLAYER:',
   hand: 'POKERRUN-HAND:',
   hello: 'POKERRUN-HELLO:',
 };

@@ -30,7 +30,6 @@ import {
   TrendingDown,
   TrendingUp,
   Trophy,
-  Undo2,
   Users,
   X,
   Popcorn,
@@ -45,7 +44,6 @@ import { installAudioUnlock, isMuted, onMuteChange, play, setMuted } from './sou
 import {
   DEFAULT_CONFIG,
   HELLOS_FOR_JOKER,
-  MASTER_PIN,
   SUITS,
   RULES_VERSION,
   cardName,
@@ -64,14 +62,10 @@ import {
   keepFromDeal,
   jokerSwap,
   codeFromScan,
-  dealerCode,
   dealerName,
   decodeConfig,
-  decodeSave,
   describeHand,
-  drawNext,
   encodeConfig,
-  encodeSave,
   encodeHandCode,
   decodeAnyHand,
   evaluate5,
@@ -83,19 +77,14 @@ import {
   medalFor,
   matchStation,
   newPlayer,
-  normalizeCodeInput,
   normalizePlayer,
   normalizeWord,
-  offerCode,
   packParts,
   parseCard,
-  parseOfferCode,
-  parseReturnCode,
   plainText,
   qrPayload,
   rankLabel,
   readQr,
-  returnCode,
   stationName,
   stationPrompt,
   tradeReceipt,
@@ -178,8 +167,8 @@ function loadConfig() {
     const raw = store.get(KEY_CONFIG);
     if (raw) {
       const c = JSON.parse(raw);
-      // Settings saved before v2 defaulted dealers to personal codes; the default is now one shared PIN.
-      if (c.v !== 2) delete c.dealerMode;
+      // Older settings could turn on personal dealer codes; every dealer now has one PIN for everyone.
+      delete c.dealerMode;
       return {
         ...DEFAULT_CONFIG,
         ...c,
@@ -783,9 +772,8 @@ function Toast({ toast, onDismiss }) {
 
 const AVATARS = ['🦊', '🐼', '🐸', '🦄', '🐙', '🦁', '🐯', '🐨', '🐵', '🐧', '🦖', '🐢', '🐝', '🦋', '🌻', '🍕', '🚀', '⭐', '🎩', '👑'];
 
-function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall, onRestore, onDealer }) {
+function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall }) {
   const [name, setName] = useState('');
-  const [restoreOpen, setRestoreOpen] = useState(false);
   const [avatar, setAvatar] = useState('🦊');
   const can = name.trim().length >= 1;
   return (
@@ -862,17 +850,6 @@ function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall, on
         </form>
 
         <div className="mt-2 pb-2 flex flex-col items-center gap-2">
-          <button className="w-full min-h-[48px] underline text-ivory-100/90 font-semibold" onClick={() => setRestoreOpen(true)} data-testid="welcome-restore">
-            {tr('restoreLink')}
-          </button>
-          <button
-            onClick={onDealer}
-            className="w-full min-h-[48px] flex items-center justify-center gap-2 underline text-ivory-100/90 font-semibold"
-            data-testid="welcome-dealer"
-          >
-            <KeyRound className="w-5 h-5 text-gold-300 shrink-0" />
-            {tr('imDealer')}
-          </button>
           {!install.installed && (
             <button
               onClick={onInstall}
@@ -885,15 +862,6 @@ function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall, on
           )}
         </div>
 
-        <Modal open={restoreOpen} onClose={() => setRestoreOpen(false)} title={tr('restoreTitle')} icon={<RotateCcw className="w-6 h-6 text-gold-300" />} testId="welcome-restore-modal">
-          <p className="mb-3 text-ivory-100/90">{tr('restoreHelp')}</p>
-          <RestoreForm
-            onRestore={(d) => {
-              setRestoreOpen(false);
-              onRestore(d);
-            }}
-          />
-        </Modal>
       </div>
     </main>
   );
@@ -1516,9 +1484,6 @@ function UnlockModal({ open, onClose, player, config, onSubmit, initialStation =
       onClose();
     } else if (r.status === 'dup') {
       setMsg({ tone: 'info', text: tr('already', { n: r.station + 1 }) });
-    } else if (r.status === 'master') {
-      setMsg({ tone: 'bad', text: tr('masterPin') });
-      setShakeKey((k) => k + 1);
     } else {
       setMsg({ tone: 'bad', text: focusDealer !== null ? tr('notQuitePin') : tr('notQuite') });
       setShakeKey((k) => k + 1);
@@ -1530,7 +1495,7 @@ function UnlockModal({ open, onClose, player, config, onSubmit, initialStation =
     <Modal open={open} onClose={onClose} title={tr('unlockTitle')} icon={<KeyRound className="w-6 h-6 text-gold-300" />} testId="unlock-modal">
       <form onSubmit={submit} className="space-y-3">
         <label className="block">
-          <span className="block font-bold text-lg mb-2">{isPinMode ? tr(config.dealerMode === 'personal' ? 'dealerCodeLbl' : 'dealerPin', { n: focusDealer - 2 }) : tr('enterCode')}</span>
+          <span className="block font-bold text-lg mb-2">{isPinMode ? tr('dealerPin', { n: focusDealer - 2 }) : tr('enterCode')}</span>
           <div key={shakeKey} className={shakeKey ? 'shake' : ''}>
             {isPinMode ? (
               <input
@@ -1564,16 +1529,6 @@ function UnlockModal({ open, onClose, player, config, onSubmit, initialStation =
             )}
           </div>
         </label>
-        {isPinMode && config.dealerMode === 'personal' && (
-          <div className="rounded-2xl bg-ivory-50 text-ink p-3 flex items-center gap-3" data-testid="dealer-badge">
-            <QRCodeSVG text={qrPayload('player', player.name)} className="w-24 h-24 shrink-0" />
-            <div className="min-w-0">
-              <div className="text-sm font-bold text-felt-700">{tr('showDealer')}</div>
-              <div className="font-display font-black text-2xl leading-tight break-words">{player.name}</div>
-              <div className="text-sm text-ink/75">{tr('personalCodeHint')}</div>
-            </div>
-          </div>
-        )}
         {msg && (
           <p ref={msgRef} role="alert" className={`rounded-xl px-3 py-2 font-bold ${msg.tone === 'bad' ? 'bg-red-800 border border-red-300/60' : 'bg-gold-400/20 text-gold-300'}`} data-testid="unlock-msg">
             {msg.text}
@@ -2633,89 +2588,7 @@ function Showdown({ open, onClose, player, setPlayer, notify }) {
   );
 }
 
-/** Save code with Share / Copy buttons (used by Backup and the install sheet). */
-function SaveCodeBox({ player, config }) {
-  const [copied, setCopied] = useState(null);
-  const save = useMemo(() => encodeSave(player, config), [player, config]);
-  const canShare = typeof navigator !== 'undefined' && !!navigator.share;
-  return (
-    <div className="space-y-3">
-      <textarea readOnly value={save} onFocus={(e) => e.target.select()} rows={4} className="w-full rounded-2xl bg-ivory-50 text-ink p-3 font-mono text-base break-all" data-testid="save-string" aria-label={tr('saveAria')} />
-      {canShare && (
-        <BigButton
-          onClick={async () => {
-            try {
-              await navigator.share({ title: tr('shareTitle'), text: save });
-            } catch {
-              /* cancelled */
-            }
-          }}
-        >
-          <Share2 className="w-5 h-5" /> {tr('shareSave')}
-        </BigButton>
-      )}
-      <BigButton variant={canShare ? 'ivory' : 'gold'} onClick={async () => setCopied(await copyText(save))} testId="copy-save">
-        <Copy className="w-5 h-5" /> {copied ? tr('copied') : tr('copySave')}
-      </BigButton>
-      {copied === false && <p className="text-sm text-ivory-100/90">{tr('copyFail')}</p>}
-    </div>
-  );
-}
-
-/** Paste a PR1- save code, preview it, then restore. */
-function RestoreForm({ onRestore }) {
-  const [paste, setPaste] = useState('');
-  const [preview, setPreview] = useState(null);
-  const [err, setErr] = useState('');
-  return (
-    <div className="space-y-3">
-      <p className="text-ivory-100/90"><Rich text={tr('pasteHelp')} /></p>
-      <textarea
-        value={paste}
-        onChange={(e) => {
-          setPaste(e.target.value);
-          setPreview(null);
-          setErr('');
-        }}
-        rows={4}
-        autoCapitalize="off"
-        autoCorrect="off"
-        spellCheck={false}
-        placeholder="PR1-…"
-        className="w-full rounded-2xl bg-ivory-50 text-ink p-3 font-mono text-base break-all"
-        data-testid="restore-input"
-        aria-label={tr('pasteAria')}
-      />
-      {err && <p role="alert" className="rounded-xl px-3 py-2 bg-red-800 border border-red-300/60 font-bold">{err}</p>}
-      {!preview ? (
-        <BigButton
-          disabled={!paste.trim()}
-          testId="check-restore"
-          onClick={() => {
-            const d = decodeSave(paste);
-            if (!d) setErr(tr('badSave'));
-            else setPreview(d);
-          }}
-        >
-          <RotateCcw className="w-5 h-5" /> {tr('checkSave')}
-        </BigButton>
-      ) : (
-        <div className="rounded-2xl bg-gold-400/15 border border-gold-400/60 p-3 space-y-3">
-          <p className="font-bold text-lg">
-            {tr('restoreQ', { avatar: preview.player.avatar, name: preview.player.name, n: preview.player.slots.filter(Boolean).length })}
-          </p>
-          <p className="text-sm text-ivory-100/90">{tr('restoreReplaces')}</p>
-          <BigButton testId="confirm-restore" onClick={() => onRestore(preview)}>
-            <Check className="w-5 h-5" /> {tr('yesRestore')}
-          </BigButton>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function SettingsModal({ open, onClose, player, config, onRestore, onLeave, install, onInstall, onDealer, onHost }) {
-  const [tab, setTab] = useState('backup');
+function SettingsModal({ open, onClose, onLeave, install, onInstall, onHost }) {
   const [mute, setMute] = useState(isMuted);
   useEffect(() => onMuteChange(setMute), []);
   const [leaveArm, setLeaveArm] = useState(false);
@@ -2739,39 +2612,10 @@ function SettingsModal({ open, onClose, player, config, onRestore, onLeave, inst
         <span className="flex-1 font-bold text-lg">{tr('soundLbl')}</span>
         <span className={`min-w-[84px] text-center rounded-full px-3 py-1 font-bold ${mute ? 'bg-white/10' : 'bg-gold-400 text-felt-950'}`}>{mute ? tr('soundOff') : tr('soundOn')}</span>
       </button>
-      <div className="grid grid-cols-2 gap-2 mb-4">
-        {[
-          ['backup', tr('backupTab')],
-          ['restore', tr('restoreTab')],
-        ].map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)} aria-pressed={tab === k} className={`btn-press min-h-[56px] px-2 rounded-xl font-bold leading-tight ${tab === k ? 'bg-gold-400 text-felt-950' : 'bg-white/10 border border-white/30'}`} data-testid={`tab-${k}`}>
-            {l}
-          </button>
-        ))}
-      </div>
-      {tab === 'backup' ? (
-        <div className="space-y-3">
-          <p className="text-ivory-100/90"><Rich text={tr('backupHelp')} /></p>
-          {open && <SaveCodeBox player={player} config={config} />}
-        </div>
-      ) : (
-        <RestoreForm key={open ? 'o' : 'c'} onRestore={onRestore} />
-      )}
-      <button
-        onClick={onDealer}
-        className="btn-press mt-6 w-full min-h-[64px] rounded-2xl bg-white/5 border-2 border-white/30 px-4 flex items-center gap-3 text-left"
-        data-testid="settings-dealer"
-      >
-        <KeyRound className="w-6 h-6 text-gold-300 shrink-0" />
-        <span className="flex-1">
-          <span className="block font-bold text-lg leading-tight">{tr('dealerTitle')}</span>
-          <span className="block text-sm text-ivory-100/90">{tr('dealerSub')}</span>
-        </span>
-      </button>
       {onHost && (
         <button
           onClick={onHost}
-          className="btn-press mt-3 w-full min-h-[64px] rounded-2xl bg-white/5 border-2 border-white/30 px-4 flex items-center gap-3 text-left"
+          className="btn-press w-full min-h-[64px] rounded-2xl bg-white/5 border-2 border-white/30 px-4 flex items-center gap-3 text-left"
           data-testid="settings-host"
         >
           <Settings className="w-6 h-6 text-gold-300 shrink-0" />
@@ -2867,13 +2711,10 @@ function InstallSheet({ open, onClose, player, config }) {
           </p>
         </div>
 
-        {player && player.slots.some(Boolean) && (
-          <div className="rounded-2xl bg-gold-400/10 border border-gold-400/50 p-4 space-y-3">
+        {ios && player && player.slots.some(Boolean) && (
+          <div className="rounded-2xl bg-gold-400/10 border border-gold-400/50 p-4" data-testid="install-have-cards">
             <p className="font-bold text-lg">{tr('haveCards')}</p>
-            <p className="text-ivory-100/90">
-              {ios ? tr('haveCardsIOS') : tr('haveCardsOther')}
-            </p>
-            <SaveCodeBox player={player} config={config} />
+            <p className="text-ivory-100/90">{tr('haveCardsIOS')}</p>
           </div>
         )}
         <BigButton variant="ghost" onClick={onClose}>
@@ -3022,144 +2863,6 @@ function ScannerModal({ open, onClose, onResult, onTypeInstead, parse = codeFrom
   );
 }
 
-const KEY_DEALER = 'pokerrun.dealerUnlocked';
-
-/** Secret Dealer mode: after the dealer's own PIN, type (or scan) a player's name to get their personal code. */
-function DealerModal({ open, onClose, config }) {
-  const [dealer, setDealer] = useState(() => {
-    const v = sessionGet(KEY_DEALER);
-    return v === '0' || v === '1' ? Number(v) : null;
-  });
-  const [pin, setPin] = useState('');
-  const [pinErr, setPinErr] = useState(false);
-  const [name, setName] = useState('');
-  const [scanning, setScanning] = useState(false);
-  useEffect(() => {
-    if (!open) {
-      setPin('');
-      setPinErr(false);
-      setName('');
-    }
-  }, [open]);
-  const shared = config.dealerMode !== 'personal';
-  const code = dealer !== null && name.trim() ? dealerCode(dealer, name, config) : '';
-
-  let body;
-  if (shared) {
-    body = <p className="text-lg">{tr('dealerShared')}</p>;
-  } else if (dealer === null) {
-    body = (
-      <form
-        className="space-y-3"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const j = config.pins.indexOf(pin);
-          if (j < 0) {
-            setPinErr(true);
-            return;
-          }
-          setDealer(j);
-          sessionSet(KEY_DEALER, String(j));
-        }}
-      >
-        <p className="text-ivory-100/90">{tr('dealerIntro')}</p>
-        <label className="block">
-          <span className="block font-bold text-lg mb-2">{tr('dealerOwnPin')}</span>
-          <input
-            className={`${inputCls} text-center text-3xl tracking-[0.5em]`}
-            value={pin}
-            onChange={(e) => {
-              setPin(e.target.value.replace(/\D/g, '').slice(0, 4));
-              setPinErr(false);
-            }}
-            inputMode="numeric"
-            pattern="[0-9]*"
-            type="password"
-            placeholder="••••"
-            data-testid="dealer-pin"
-            aria-label={tr('dealerOwnPin')}
-          />
-        </label>
-        {pinErr && <p role="alert" className="rounded-xl px-3 py-2 bg-red-800 border border-red-300/60 font-bold">{tr('dealerWrongPin')}</p>}
-        <BigButton type="submit" disabled={pin.length !== 4} testId="dealer-enter">
-          {tr('enter')}
-        </BigButton>
-      </form>
-    );
-  } else {
-    body = (
-      <div className="space-y-4">
-        <p className="font-bold text-gold-300">{tr('dealerYouAre', { n: dealer + 1 })}</p>
-        <BigButton variant="ivory" onClick={() => setScanning(true)} testId="dealer-scan">
-          <ScanLine className="w-5 h-5" /> {tr('scanPlayer')}
-        </BigButton>
-        <label className="block">
-          <span className="block font-bold text-lg mb-2">{tr('playerNameLbl')}</span>
-          <input
-            className={inputCls}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={24}
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder={tr('namePh')}
-            data-testid="dealer-player"
-          />
-          <span className="block mt-1 text-sm text-ivory-100/90">{tr('nameExactly')}</span>
-        </label>
-        {code && (
-          <div className="rounded-3xl bg-ivory-50 text-ink px-4 py-3 text-center ring-4 ring-gold-400 pop-in">
-            <div className="text-sm uppercase tracking-[0.18em] font-bold text-felt-700">{tr('codeFor', { name: name.trim() })}</div>
-            <div className="font-sans font-black text-6xl tracking-[0.15em] tabular-nums" data-testid="dealer-code">
-              {code}
-            </div>
-            <div className="text-sm text-ink/75">{tr('whisperCode')}</div>
-          </div>
-        )}
-        {code && (
-          <BigButton variant="ghost" onClick={() => setName('')} testId="dealer-next">
-            {tr('nextPlayer')}
-          </BigButton>
-        )}
-        <button
-          className="w-full min-h-[48px] underline text-ivory-100/90"
-          onClick={() => {
-            setDealer(null);
-            sessionSet(KEY_DEALER, '');
-            onClose();
-          }}
-        >
-          {tr('dealerLock')}
-        </button>
-      </div>
-    );
-  }
-  return (
-    <>
-      <Modal open={open} onClose={onClose} title={tr('dealerTitle')} icon={<KeyRound className="w-6 h-6 text-gold-300" />} testId="dealer-modal">
-        {body}
-      </Modal>
-      <ScannerModal
-        open={open && scanning}
-        testId="dealer-scanner"
-        onClose={() => setScanning(false)}
-        onTypeInstead={() => setScanning(false)}
-        parse={(text) => readQr('player', text)}
-        title={tr('scanPlayer')}
-        prompt={tr('scanPlayerPrompt')}
-        wrongMsg={tr('notPlayerCode')}
-        typeLabel={tr('typeNameInstead')}
-        onResult={(n) => {
-          setScanning(false);
-          setName(n);
-        }}
-      />
-    </>
-  );
-}
-
-/** Proof of a player's hand, for the host to scan at the showdown. */
 /** "Pour l'hôte": the hand as a big QR (compact code) on a white screen, easy to scan from arm's length. */
 function HandProof({ player, onClose }) {
   const rootRef = useRef(null);
@@ -3779,26 +3482,6 @@ function HostPanel({ open, onClose, config, onSave, onReset, onPrint, onCheck })
         </section>
         <section className="space-y-3">
           <h3 className="font-bold text-gold-300 uppercase tracking-[0.18em] text-sm">{tr('dealerPins')}</h3>
-          <div role="group" aria-label={tr('dealerModeLbl')} className="grid grid-cols-1 gap-2">
-            {[
-              ['shared', tr('dealerModeShared'), tr('dealerModeSharedSub')],
-              ['personal', tr('dealerModePersonal'), tr('dealerModePersonalSub')],
-            ].map(([m, label, sub]) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={(draft.dealerMode || 'shared') === m}
-                onClick={() => setDraft((d) => ({ ...d, dealerMode: m }))}
-                className={`btn-press text-left rounded-2xl p-3 min-h-[56px] border-2 ${
-                  (draft.dealerMode || 'shared') === m ? 'border-gold-400 bg-gold-400/15' : 'border-white/30 bg-white/5'
-                }`}
-                data-testid={`dealer-mode-${m}`}
-              >
-                <span className="block font-bold">{label}</span>
-                <span className="block text-sm text-ivory-100/90">{sub}</span>
-              </button>
-            ))}
-          </div>
           {[0, 1].map((j) => (
             <div key={j} className="rounded-2xl bg-white/5 border border-white/10 p-3 space-y-2">
               <div className="font-bold">{tr('stationDealer', { s: j + 4, n: j + 1 })}</div>
@@ -3879,7 +3562,6 @@ function PrintView({ config, onClose }) {
   const base = (config.baseUrl || defaultBaseUrl()).trim();
   const g = isCustomConfig(config) ? `&g=${encodeConfig(config)}` : '';
   const joinUrl = base + (g ? `?${g.slice(1)}` : '');
-  const personal = config.dealerMode === 'personal';
   return (
     <div className="print-sheet fixed inset-0 z-[90] overflow-y-auto bg-stone-100 text-ink" data-testid="print-view">
       <div className="no-print sticky top-0 z-10 safe-top safe-x pb-3 bg-felt-900 text-ivory-50 flex items-center gap-2 shadow-lg">
@@ -3921,15 +3603,10 @@ function PrintView({ config, onClose }) {
               <p className="mt-2 text-ink/80 text-lg leading-snug">
                 <Rich text={tr('dealerReminder', { prompt: stationPrompt(config, j + 3) })} />
               </p>
-              {personal && (
-                <p className="mt-2 text-ink text-base font-bold">
-                  <Rich text={tr('dealerHowTo')} />
-                </p>
-              )}
-              <div className="mt-4 text-sm uppercase tracking-[0.18em] text-ink/75">{personal ? tr('dealerOwnPin') : tr('yourPin')}</div>
+              <div className="mt-4 text-sm uppercase tracking-[0.18em] text-ink/75">{tr('yourPin')}</div>
               <div className="font-sans font-black text-7xl tracking-[0.12em] tabular-nums">{config.pins[j]}</div>
               <p className="mt-2 text-base text-ink/80">
-                <Rich text={tr(personal ? 'keepPinSecret' : 'whisper')} />
+                <Rich text={tr('whisper')} />
               </p>
             </div>
           ))}
@@ -4047,8 +3724,7 @@ export default function App() {
     (raw) => {
       const p = playerRef.current;
       const cfg = configRef.current;
-      const i = matchStation(raw, cfg, p ? p.name : '');
-      if (i === MASTER_PIN) return { status: 'master' };
+      const i = matchStation(raw, cfg);
       if (i < 0) return { status: 'bad' };
       if (!p) return { status: 'nojoin', station: i };
       if (p.slots[i]) return { status: 'dup', station: i };
@@ -4081,7 +3757,6 @@ export default function App() {
     (r) => {
       if (r.status === 'busy') return;
       if (r.status === 'dup') notify(tr('dupToast', { n: r.station + 1 }), 'info');
-      else if (r.status === 'master') notify(tr('masterPin'), 'bad');
       else if (r.status === 'bad') notify(tr('badQR'), 'bad');
     },
     [notify]
@@ -4121,16 +3796,6 @@ export default function App() {
       }
     }
   }, [doUnlock, reportUrlUnlock, setConfig]);
-
-  const restoreFrom = (d) => {
-    if (d.config) setConfig({ ...configRef.current, ...d.config });
-    setPlayer(d.player);
-    setRevealed(new Set(d.player.slots.map((c, i) => (c ? i : -1)).filter((i) => i >= 0)));
-    setModal(null);
-    store.del(KEY_PENDING);
-    setPendingCode(null);
-    notify(tr('welcomeBack', { name: d.player.name }));
-  };
 
   const openInstall = async () => {
     if (install.canPrompt) {
@@ -4201,7 +3866,6 @@ export default function App() {
   );
   const sharedSheets = (
     <>
-      <DealerModal open={modal === 'dealer'} onClose={() => setModal(null)} config={config} />
       <HostCheckModal open={modal === 'check'} onClose={() => setModal(null)} config={config} />
     </>
   );
@@ -4244,8 +3908,6 @@ export default function App() {
             inApp={inApp}
             install={install}
             onInstall={openInstall}
-            onRestore={restoreFrom}
-            onDealer={() => setModal('dealer')}
           />
           {hostGear}
         </div>
@@ -4493,12 +4155,8 @@ export default function App() {
       <SettingsModal
         open={modal === 'settings'}
         onClose={() => setModal(null)}
-        player={player}
-        config={config}
-        onRestore={restoreFrom}
         install={install}
         onInstall={openInstall}
-        onDealer={() => setModal('dealer')}
         onHost={() => setModal('host')}
         onLeave={() => {
           setPlayer(null);

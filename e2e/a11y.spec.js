@@ -120,9 +120,13 @@ test('printed clue cards are in French only', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
   await expect(page.getByTestId('join-btn')).toContainText('Rejoindre la partie');
   await expect(page.getByTestId('lang-fr')).toHaveCount(0);
+  // no "find my hand" and no Secret Dealer mode on the welcome screen
+  await expect(page.getByTestId('welcome-restore')).toHaveCount(0);
+  await expect(page.getByTestId('welcome-dealer')).toHaveCount(0);
   await page.getByTestId('host-gear').click();
   await page.getByTestId('host-pin').fill('0000');
   await page.getByTestId('host-enter').click();
+  await expect(page.getByTestId('dealer-mode-personal')).toHaveCount(0); // one PIN per dealer, for everyone
   await page.getByTestId('print-clues').click();
   const sheet = page.getByTestId('print-view');
   await expect(sheet).toContainText('bol de collations');

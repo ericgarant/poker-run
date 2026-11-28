@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openTrade, settleDeal } from './helpers.js';
+import { openTrade, settleDeal, handCodeOf } from './helpers.js';
 
 async function join(page, name) {
   await page.goto('/');
@@ -103,18 +103,13 @@ test('Meet & Greet: 3 hellos earn a Joker that swaps one card', async ({ browser
 test('host showdown reveal goes from last place to the winner', async ({ browser }, testInfo) => {
   const hand = async (name) => {
     const X = await player(browser, testInfo, name, ['SNACKS', 'PHOTOS', 'COUCH', '1955', '2026']);
-    await X.p.getByTestId('to-showdown').click();
-    await X.p.getByTestId('showdown').waitFor({ timeout: 8000 });
-    await X.p.getByTestId('close-showdown').click();
-    await X.p.getByTestId('menu-btn').click();
-    const v = await X.p.getByTestId('save-string').inputValue();
+    const v = await handCodeOf(X.p);
     await X.ctx.close();
     return v;
   };
   const partial = async (name) => {
     const X = await player(browser, testInfo, name, ['SNACKS', 'PHOTOS', 'COUCH']);
-    await X.p.getByTestId('menu-btn').click();
-    const v = await X.p.getByTestId('save-string').inputValue();
+    const v = await handCodeOf(X.p);
     await X.ctx.close();
     return v;
   };

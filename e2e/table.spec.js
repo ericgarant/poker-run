@@ -53,6 +53,9 @@ test('the table: station chips, next-station card, close-up card, sound switch',
   await page.reload();
   await page.getByTestId('menu-btn').click();
   await expect(page.getByTestId('sound-toggle')).toHaveAttribute('aria-checked', 'false');
+  // the menu has no backup/restore and no Secret Dealer mode any more
+  await expect(page.getByTestId('tab-backup')).toHaveCount(0);
+  await expect(page.getByTestId('settings-dealer')).toHaveCount(0);
   // the host panel is reachable from the menu while playing
   await page.getByTestId('settings-host').click();
   await expect(page.getByTestId('host-pin')).toBeVisible();

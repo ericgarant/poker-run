@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dealerCode, openTrade, settleDeal } from './helpers.js';
+import { openTrade, settleDeal } from './helpers.js';
 
 async function join(page, name, path = '/') {
   await page.goto(path);
@@ -125,32 +125,6 @@ test('two-phone trade handshake', async ({ browser }, testInfo) => {
   await noHorizontalScroll(a);
   await ctxA.close();
   await ctxB.close();
-});
-
-test('backup in one browser, restore in another', async ({ browser }, testInfo) => {
-  const c1 = await browser.newContext({ ...testInfo.project.use });
-  const c2 = await browser.newContext({ ...testInfo.project.use });
-  const p1 = await c1.newPage();
-  const p2 = await c2.newPage();
-  await join(p1, 'Nana');
-  await unlock(p1, 'SNACKS');
-  await unlock(p1, '2026');
-  const before = await Promise.all([1, 2, 3, 4, 5].map((n) => cardOf(p1, n)));
-  await p1.getByTestId('menu-btn').click();
-  const save = await p1.getByTestId('save-string').inputValue();
-  expect(save).toMatch(/^PR1-/);
-
-  await join(p2, 'Someone Else');
-  await p2.getByTestId('menu-btn').click();
-  await p2.getByTestId('tab-restore').click();
-  await p2.getByTestId('restore-input').fill(save);
-  await p2.getByTestId('check-restore').click();
-  await p2.getByTestId('confirm-restore').click();
-  await expect(p2.getByTestId('player-name')).toHaveText('Nana');
-  const after = await Promise.all([1, 2, 3, 4, 5].map((n) => cardOf(p2, n)));
-  expect(after).toEqual(before);
-  await c1.close();
-  await c2.close();
 });
 
 test('host panel, custom words travel via link, print view', async ({ page }) => {

@@ -17,7 +17,6 @@ import {
   cardName,
   cardShort,
   codeFromScan,
-  dealerCode,
   drawNext as draw,
   qrPayload,
   readQr,
@@ -27,7 +26,6 @@ import {
   normalizePlayer,
   packParts,
   unpackParts,
-  MASTER_PIN,
   stationPrompt,
   tr,
   matchStation,
@@ -197,11 +195,8 @@ describe('save string + config', () => {
     // one shared PIN per dealer (default)
     expect(matchStation('1955', DEFAULT_CONFIG)).toBe(3);
     expect(matchStation('2026', DEFAULT_CONFIG)).toBe(4);
-    // personal dealer codes (optional): the dealer's own PIN no longer unlocks
-    const personal = { ...DEFAULT_CONFIG, dealerMode: 'personal' };
-    expect(matchStation('1955', personal, 'Nana')).toBe(MASTER_PIN);
-    expect(matchStation(dealerCode(0, 'Nana', personal), personal, 'Nana')).toBe(3);
-    expect(matchStation(dealerCode(1, 'Nana', personal), personal, 'Nana')).toBe(4);
+    // an old setting asking for personal dealer codes is ignored: the shared PIN still works
+    expect(matchStation('1955', { ...DEFAULT_CONFIG, dealerMode: 'personal' })).toBe(3);
     expect(matchStation('nope', DEFAULT_CONFIG)).toBe(-1);
   });
 });
@@ -268,22 +263,11 @@ describe('français', () => {
 });
 
 describe('fair play', () => {
-  it('gives each player their own dealer code, ignoring case and accents', () => {
-    const a = dealerCode(0, 'Pépère Gaston', DEFAULT_CONFIG);
-    expect(a).toMatch(/^\d{4}$/);
-    expect(dealerCode(0, '  pepere   GASTON ', DEFAULT_CONFIG)).toBe(a);
-    expect(dealerCode(0, 'Mamie', DEFAULT_CONFIG)).not.toBe(a);
-    expect(dealerCode(1, 'Pépère Gaston', DEFAULT_CONFIG)).not.toBe(a);
-    expect(DEFAULT_CONFIG.pins).not.toContain(a);
-    // someone else's code doesn't unlock for me
-    expect(matchStation(a, { ...DEFAULT_CONFIG, dealerMode: 'personal' }, 'Mamie')).toBe(-1);
-  });
   it('builds matching receipts and reads its own QR payloads', () => {
     expect(tradeReceipt('QC', '9H')).toMatch(/^[0-9A-Z]{4}$/);
     expect(tradeReceipt('QC', '9H')).not.toBe(tradeReceipt('9H', 'QC'));
     expect(readQr('offer', qrPayload('offer', 'QC5'))).toBe('QC5');
     expect(readQr('return', qrPayload('offer', 'QC5'))).toBeNull();
-    expect(readQr('player', qrPayload('player', 'Nana Rose'))).toBe('Nana Rose');
     expect(readQr('hand', 'PR1-abc-XY')).toBe('PR1-abc-XY');
     expect(readQr('offer', 'https://example.com')).toBeNull();
   });

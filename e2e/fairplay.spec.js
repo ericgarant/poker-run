@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dealerCode, openTrade, settleDeal } from './helpers.js';
+import { openTrade, settleDeal, handCodeOf } from './helpers.js';
 
 async function join(page, name) {
   await page.goto('/');
@@ -16,41 +16,6 @@ async function unlock(page, code, pick = 0) {
 const cardOf = (page, n) => page.getByTestId(`slot-${n}`).getAttribute('data-card');
 
 // Personal dealer codes are optional now: turn them on the way a host's saved settings would.
-const personalMode = () => localStorage.setItem('pokerrun.config.v1', JSON.stringify({ dealerMode: 'personal', v: 2 }));
-
-test('dealer codes are personal (when the host turns them on): master PIN and other players’ codes fail', async ({ browser }, testInfo) => {
-  const ctx = await browser.newContext({ ...testInfo.project.use });
-  await ctx.addInitScript(personalMode);
-  const dealer = await ctx.newPage();
-  // A dealer who isn't playing opens Dealer mode from the welcome screen
-  await dealer.goto('/');
-  await dealer.getByTestId('welcome-dealer').click();
-  await dealer.getByTestId('dealer-pin').fill('1955');
-  await dealer.getByTestId('dealer-enter').click();
-  await dealer.getByTestId('dealer-player').fill('pépère gaston');
-  const code = await dealer.getByTestId('dealer-code').textContent();
-  expect(code).toBe(dealerCode(0, 'Pépère Gaston'));
-
-  const ctx2 = await browser.newContext({ ...testInfo.project.use });
-  await ctx2.addInitScript(personalMode);
-  const p = await ctx2.newPage();
-  await join(p, 'Pépère Gaston');
-  await p.getByTestId('enter-code-btn').click();
-  await p.getByTestId('station-tile-4').click();
-  await expect(p.getByTestId('dealer-badge')).toContainText('Pépère Gaston');
-  await p.getByTestId('code-input').fill('1955');
-  await p.getByTestId('unlock-submit').click();
-  await expect(p.getByTestId('unlock-msg')).toContainText('code personnel');
-  await p.getByTestId('code-input').fill(dealerCode(0, 'Mamie')); // someone else's code
-  await p.getByTestId('unlock-submit').click();
-  await expect(p.getByTestId('unlock-msg')).toContainText('Ce NIP n’est pas bon');
-  await p.getByTestId('code-input').fill(code);
-  await p.getByTestId('unlock-submit').click();
-  await settleDeal(p);
-  await expect(p.getByTestId('card-count')).toHaveText('1 / 5 cartes');
-  await ctx.close();
-  await ctx2.close();
-});
 
 test('open trade: both phones see both cards, nothing moves until A accepts; a refusal changes nothing', async ({ browser }, testInfo) => {
   const ctxA = await browser.newContext({ ...testInfo.project.use });
@@ -136,12 +101,7 @@ test('host check verifies genuine hands, flags edited ones, matches trades and r
   await openTrade(A.p, 'Alice', B.p, 'Bobby', 1, 1);
 
   // their hand codes (what the showdown QR carries)
-  const handCode = async (p) => {
-    await p.getByTestId('menu-btn').click();
-    const v = await p.getByTestId('save-string').inputValue();
-    await p.keyboard.press('Escape');
-    return v;
-  };
+  const handCode = (p) => handCodeOf(p);
   const codeA = await handCode(A.p);
   const codeB = await handCode(B.p);
   await expect(A.p.getByTestId('showdown-btn')).toBeVisible();
@@ -197,8 +157,7 @@ test('rejoining under a new name is flagged to the host', async ({ page, browser
   await page.getByTestId('name-input').fill('Maxime2');
   await page.getByTestId('join-btn').click();
   await unlock(page, 'SNACKS');
-  await page.getByTestId('menu-btn').click();
-  const code = await page.getByTestId('save-string').inputValue();
+  const code = await handCodeOf(page);
   const H = await browser.newContext({ ...testInfo.project.use });
   const h = await H.newPage();
   await h.goto('/');
