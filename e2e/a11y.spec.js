@@ -90,3 +90,37 @@ test('wrong dealer PIN gets a PIN-specific message; toasts sit at the bottom', a
   const { y, h } = await toast.evaluate((t) => ({ y: t.getBoundingClientRect().bottom, h: window.innerHeight }));
   expect(h - y).toBeLessThan(80);
 });
+
+test('closing a sheet with X leaves no dead Back presses', async ({ page }) => {
+  await join(page);
+  const len0 = await page.evaluate(() => history.length);
+  for (let i = 0; i < 3; i++) {
+    await page.getByTestId('rankings-btn').click();
+    await expect(page.getByTestId('rankings-modal')).toBeVisible();
+    await page.getByTestId('rankings-modal').getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByTestId('rankings-modal')).toHaveCount(0);
+  }
+  await page.waitForTimeout(500);
+  expect(await page.evaluate(() => history.state && history.state.pokerRunOverlay)).toBeFalsy();
+  // Opening the scanner then jumping straight to the code sheet still lets Back close the code sheet.
+  await page.getByTestId('scan-btn').click();
+  await page.getByTestId('scanner-type').click();
+  await expect(page.getByTestId('unlock-modal')).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.goBack();
+  await expect(page.getByTestId('unlock-modal')).toHaveCount(0);
+  await expect(page.getByTestId('player-name')).toBeVisible();
+  expect(await page.evaluate(() => history.length)).toBeGreaterThanOrEqual(len0);
+});
+
+test('host panel in French keeps the default clues bilingual after Print', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('lang-fr').click();
+  await page.getByTestId('host-gear').click();
+  await page.getByTestId('host-pin').fill('0000');
+  await page.getByTestId('host-enter').click();
+  await page.getByTestId('print-clues').click();
+  const sheet = page.getByTestId('print-view');
+  await expect(sheet).toContainText('Check the snack bowl');
+  await expect(sheet).toContainText('bol de collations');
+});

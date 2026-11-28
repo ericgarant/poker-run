@@ -187,7 +187,7 @@ const STRINGS = {
   haveCardsIOS: ["The installed app starts empty on iPhone. Copy your hand code first, then in the app tap “Restore my hand”.", "Sur iPhone, l’appli installée démarre vide. Copiez d’abord le code de votre main, puis dans l’appli appuyez sur « Retrouver ma main »."],
   haveCardsOther: ["Your cards should carry over. Just in case, copy your hand code before installing.", "Vos cartes devraient suivre. Par précaution, copiez le code de votre main avant d’installer."],
   // scanner
-  scanTitle: ["Scan a Clue Card", "Scanner une carte-indice"],
+  scanTitle: ['Scan a Clue Card', 'Scanner une carte\u2011indice'],
   closeScanner: ['Close scanner', 'Fermer le lecteur'],
   notStation: ["That QR code isn’t one of ours. Try typing the secret word.", "Ce code QR n’est pas un des nôtres. Essayez de taper le mot secret."],
   camBlocked: ["Camera access is blocked. Allow the camera in your phone’s Settings, or type the secret word instead.", "L’accès à la caméra est bloqué. Autorisez la caméra dans les Réglages du téléphone, ou tapez plutôt le mot secret."],
@@ -238,7 +238,7 @@ const STRINGS = {
   joinRun: ['Join the Poker Run!', 'Rejoignez le Poker Run !'],
   keepOpen: ['Keep the game open in Safari or Chrome all evening.', 'Gardez le jeu ouvert dans Safari ou Chrome toute la soirée.'],
   // main screen + toasts
-  unlockedToast: ["{card} unlocked! (Station {n})", "{card} débloquée ! (station {n})"],
+  unlockedToast: ['Card unlocked: {card} (Station {n})', 'Carte débloquée : {card} (station {n})'],
   dupToast: ["You already have the Station {n} card ✓", "Vous avez déjà la carte de la station {n} ✓"],
   badQR: ["That QR code isn’t one of ours. Try typing the secret word.", "Ce code QR n’est pas un des nôtres. Essayez de taper le mot secret."],
   welcomeBack: ["Welcome back, {name}!", "Content de vous revoir, {name} !"],
@@ -310,14 +310,17 @@ export function stationName(i, lang = LANG) {
   return DEFAULT_TEXT.names[lang][i];
 }
 /** A station prompt in the current language, unless the host wrote a custom one. */
-export function stationPrompt(cfg, i, lang = LANG) {
-  const p = cfg.prompts[i];
-  const out = p === DEFAULT_TEXT.prompts.en[i] || p === DEFAULT_TEXT.prompts.fr[i] ? DEFAULT_TEXT.prompts[lang][i] : p;
-  return lang === 'fr' ? out.replace(/ (?=[?!:;»])/g, '\u202F') : out;
+/** Undo display-only typography (narrow no-break spaces) so stored text compares cleanly. */
+function plainText(t) {
+  return String(t).replace(/\u202F/g, ' ');
 }
 function isDefaultPrompt(cfg, i) {
-  const p = cfg.prompts[i];
+  const p = plainText(cfg.prompts[i]);
   return p === DEFAULT_TEXT.prompts.en[i] || p === DEFAULT_TEXT.prompts.fr[i];
+}
+export function stationPrompt(cfg, i, lang = LANG) {
+  const out = isDefaultPrompt(cfg, i) ? DEFAULT_TEXT.prompts[lang][i] : cfg.prompts[i];
+  return lang === 'fr' ? out.replace(/ (?=[?!:;»])/g, '\u202F') : out;
 }
 
 export function detectLang() {
@@ -1066,8 +1069,8 @@ export function SuitIcon({ suit, className = 'w-4 h-4' }) {
 }
 
 const CARD_SIZES = {
-  xs: { corner: 'text-[11px] leading-none', cs: 'w-2 h-2', center: 'w-4 h-4', face: 'text-sm', ring: 'w-[60%]', pad: 'p-[3px]', round: 'rounded-[5px]' },
-  sm: { corner: 'text-sm leading-none', cs: 'w-3 h-3', center: 'w-6 h-6 sm:w-9 sm:h-9', face: 'text-lg sm:text-2xl', ring: 'w-[56%]', pad: 'p-1', round: 'rounded-lg' },
+  xs: { corner: 'text-[11px] leading-none', cs: 'w-2 h-2', center: 'w-4 h-4', face: 'text-sm', ring: '', pad: 'p-[3px]', round: 'rounded-[5px]' },
+  sm: { corner: 'text-sm leading-none', cs: 'w-3 h-3', center: 'w-6 h-6 sm:w-9 sm:h-9', face: 'text-lg sm:text-2xl', ring: 'w-[50%]', pad: 'p-1', round: 'rounded-lg' },
   md: { corner: 'text-xl leading-none', cs: 'w-3.5 h-3.5', center: 'w-10 h-10', face: 'text-2xl', ring: 'w-[52%]', pad: 'p-1.5', round: 'rounded-xl' },
   lg: { corner: 'text-2xl leading-none', cs: 'w-5 h-5', center: 'w-16 h-16', face: 'text-5xl', ring: 'w-[56%]', pad: 'p-2.5', round: 'rounded-2xl' },
 };
@@ -1096,7 +1099,7 @@ export function CardFace({ card, size = 'md', highlight = false }) {
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         {isFace ? (
           // Court cards: the letter in a gold ring, suit beneath, so K/Q/J read differently from aces and pips.
-          <div className={`${z.ring} aspect-square rounded-full ring-2 ring-gold-500/70 bg-gold-300/15 flex flex-col items-center justify-center ${ink}`}>
+          <div className={`${z.ring ? `${z.ring} aspect-square rounded-full ring-2 ring-gold-500/70 bg-gold-300/15` : ''} flex flex-col items-center justify-center ${ink}`}>
             <span className={`${z.face} font-black leading-none`}>{rankLabel(r)}</span>
             <SuitIcon suit={s} className={`${z.cs} mt-0.5`} />
           </div>
@@ -1253,22 +1256,41 @@ function ConfettiCanvas() {
 
 /**
  * Lets the phone's Back button / iOS swipe-back close an overlay instead of leaving the game.
- * Each open overlay pushes one history entry; Back pops it and closes the overlay.
- * (Closing from the UI leaves that entry behind, so a later Back press is a harmless no-op.)
+ * Each open overlay pushes one history entry. Back pops it and closes the overlay; closing from
+ * the UI (X, Escape, Done) pops our own entry too, so later Back presses still behave.
  */
+let suppressPopUntil = 0; // ignore the popstate caused by our own history.back()
+let overlayCount = 0; // all open overlays share one history entry
 function useBackToClose(open, onClose) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
     if (!open) return undefined;
+    overlayCount += 1;
     try {
-      window.history.pushState({ pokerRunOverlay: true }, '');
+      if (!(window.history.state && window.history.state.pokerRunOverlay)) window.history.pushState({ pokerRunOverlay: true }, '');
     } catch {
-      return undefined;
+      /* ignore */
     }
-    const onPop = () => closeRef.current && closeRef.current();
+    let closedByBack = false;
+    const onPop = () => {
+      if (performance.now() < suppressPopUntil) return;
+      closedByBack = true;
+      if (closeRef.current) closeRef.current();
+    };
     window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      overlayCount -= 1;
+      if (closedByBack) return;
+      // Wait a tick: if another overlay opened in the same update (e.g. scanner → code sheet), keep the entry for it.
+      setTimeout(() => {
+        if (overlayCount === 0 && window.history.state && window.history.state.pokerRunOverlay) {
+          suppressPopUntil = performance.now() + 400;
+          window.history.back();
+        }
+      }, 0);
+    };
   }, [open]);
 }
 
@@ -1384,7 +1406,7 @@ function BigButton({ children, onClick, variant = 'gold', disabled, className = 
     red: 'bg-gradient-to-b from-red-600 to-red-800 text-white shadow-[0_5px_0_#5a0d14] active:translate-y-[3px] active:shadow-[0_2px_0_#5a0d14]',
   };
   // Disabled: a clearly "not yet" dashed outline instead of a muddy faded primary.
-  const off = 'bg-none bg-white/5 text-ivory-100/85 border-2 border-dashed border-white/35 shadow-none';
+  const off = 'bg-none bg-white/5 text-ivory-100/90 border-2 border-dashed border-white/35 shadow-none';
   return (
     <button
       type={type}
@@ -1498,13 +1520,13 @@ function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall, on
           </div>
           <p className="uppercase tracking-[0.18em] text-gold-300 text-sm font-bold">{tr('familyParty')}</p>
           <h1 className="font-display text-5xl font-black gold-text leading-tight">Poker Run</h1>
-          <p className="mt-2 text-ivory-100/85 text-lg">{tr('tagline')}</p>
+          <p className="mt-2 text-ivory-100/90 text-lg">{tr('tagline')}</p>
         </div>
 
         {pendingCode && (
           <div className="mt-5 rounded-2xl bg-gold-400/15 border-2 border-gold-400/60 p-4 text-ivory-50">
             <p className="font-bold text-lg">{tr('foundCode', { code: String(pendingCode).toUpperCase() })}</p>
-            <p className="mt-1 text-ivory-100/85">
+            <p className="mt-1 text-ivory-100/90">
               <Rich text={tr('foundCodeBody', { code: String(pendingCode).toUpperCase() })} />
             </p>
           </div>
@@ -1558,7 +1580,7 @@ function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall, on
           </div>
         </form>
 
-        <div className="mt-2 pb-2 flex flex-col items-center">
+        <div className="mt-2 pb-2 flex flex-col items-center gap-2">
           <button className="w-full min-h-[48px] underline text-ivory-100/90 font-semibold" onClick={() => setRestoreOpen(true)} data-testid="welcome-restore">
             {tr('restoreLink')}
           </button>
@@ -1575,7 +1597,7 @@ function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall, on
         </div>
 
         <Modal open={restoreOpen} onClose={() => setRestoreOpen(false)} title={tr('restoreTitle')} icon={<RotateCcw className="w-6 h-6 text-gold-300" />} testId="welcome-restore-modal">
-          <p className="mb-3 text-ivory-100/85">{tr('restoreHelp')}</p>
+          <p className="mb-3 text-ivory-100/90">{tr('restoreHelp')}</p>
           <RestoreForm
             onRestore={(d) => {
               setRestoreOpen(false);
@@ -1614,8 +1636,24 @@ function PlatformWarning({ inApp, storageOk }) {
 }
 
 function Header({ player, hand, count, onRankings, onMenu }) {
+  // Only stick while the header is a small share of the screen (large text / landscape would otherwise bury the page).
+  const ref = useRef(null);
+  const [stick, setStick] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const check = () => setStick(el.offsetHeight < window.innerHeight * 0.33);
+    check();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(check) : null;
+    if (ro) ro.observe(el);
+    window.addEventListener('resize', check);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', check);
+    };
+  }, []);
   return (
-    <header className="sticky [@media(max-height:500px)]:static top-0 z-30 safe-top safe-x pb-3 bg-felt-950 border-b border-gold-500/30">
+    <header ref={ref} className={`${stick ? 'sticky' : 'relative'} top-0 z-30 safe-top safe-x pb-3 bg-felt-950 border-b border-gold-500/30`}>
       <div className="max-w-md mx-auto">
         <div className="flex items-center gap-3">
           <div className="w-11 h-11 sm:w-14 sm:h-14 shrink-0 rounded-full bg-ivory-50/10 ring-2 ring-gold-400 flex items-center justify-center text-2xl sm:text-4xl" aria-hidden="true">
@@ -1633,9 +1671,9 @@ function Header({ player, hand, count, onRankings, onMenu }) {
             <Menu className="w-6 h-6" />
           </button>
         </div>
-        <div className="mt-3 flex items-stretch gap-2">
+        <div className="mt-3 flex flex-wrap items-stretch gap-2">
           <div
-            className={`flex-1 min-w-0 rounded-2xl px-3 py-1.5 flex items-center gap-2 font-bold ${
+            className={`flex-1 min-w-[180px] max-w-full rounded-2xl px-3 py-1.5 flex items-center gap-2 font-bold ${
               hand.made ? 'bg-gradient-to-r from-gold-300 via-gold-400 to-gold-500 text-felt-950 glow' : 'bg-gold-400/15 text-gold-300 border border-gold-400/50'
             }`}
           >
@@ -1649,7 +1687,7 @@ function Header({ player, hand, count, onRankings, onMenu }) {
           </div>
           <button
             onClick={onRankings}
-            className="btn-press shrink-0 w-[84px] min-h-[56px] px-1.5 py-1 rounded-2xl bg-white/10 border border-white/30 font-bold text-xs leading-tight flex flex-col items-center justify-center gap-0.5 text-center"
+            className="btn-press grow-0 basis-[84px] min-w-[84px] min-h-[56px] px-1.5 py-1 rounded-2xl bg-white/10 border border-white/30 font-bold text-xs leading-tight flex flex-col items-center justify-center gap-0.5 text-center"
             data-testid="rankings-btn"
           >
             <HelpCircle className="w-5 h-5 shrink-0 text-gold-300" />
@@ -1677,7 +1715,7 @@ const RANKING_EXAMPLES = [
 function RankingsModal({ open, onClose }) {
   return (
     <Modal open={open} onClose={onClose} title={tr('rankingsTitle')} icon={<HelpCircle className="w-6 h-6 text-gold-300" />} testId="rankings-modal">
-      <p className="text-ivory-100/85 mb-3">{tr('rankingsIntro')}</p>
+      <p className="text-ivory-100/90 mb-3">{tr('rankingsIntro')}</p>
       <ol className="space-y-2">
         {RANKING_EXAMPLES.map((ex, i) => (
           <li key={ex.cat} className={`rounded-2xl p-3 flex items-center gap-3 ${i === 0 ? 'bg-gold-400/20 border border-gold-400/60' : 'bg-white/5 border border-white/10'}`}>
@@ -1995,7 +2033,6 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
           </BigButton>
         </form>
         <p className="text-sm text-ivory-100/90">{tr('bothOffered')}</p>
-        {cancelArm && <p role="alert" className="rounded-xl px-3 py-2 bg-red-800 border border-red-300/60 font-bold">{tr('cancelOfferWarn')}</p>}
         <button
           className={`w-full min-h-[48px] rounded-xl font-bold ${cancelArm ? 'bg-red-800 text-white' : 'underline text-ivory-100/90'}`}
           data-testid="cancel-offer"
@@ -2010,6 +2047,7 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
         >
           {tr('cancelOffer')}
         </button>
+        {cancelArm && <p role="alert" className="text-sm font-bold text-red-200">{tr('cancelOfferWarn')}</p>}
       </div>
     );
   } else if (mode === 'accept-enter') {
@@ -2126,7 +2164,7 @@ function TradeModal({ open, onClose, player, setPlayer, onCardChanged, notify })
     body = (
       <div className="space-y-4 text-center">
         <p className="text-2xl font-bold">{tr('tradeUsed')}</p>
-        {t.gave && t.got && <p className="text-ivory-100/85">{tr('tradedFor', { gave: cardName(t.gave), got: cardName(t.got) })}</p>}
+        {t.gave && t.got && <p className="text-ivory-100/90">{tr('tradedFor', { gave: cardName(t.gave), got: cardName(t.got) })}</p>}
         <BigButton onClick={onClose}>{tr('close')}</BigButton>
       </div>
     );
@@ -2261,7 +2299,7 @@ function RestoreForm({ onRestore }) {
   const [err, setErr] = useState('');
   return (
     <div className="space-y-3">
-      <p className="text-ivory-100/85"><Rich text={tr('pasteHelp')} /></p>
+      <p className="text-ivory-100/90"><Rich text={tr('pasteHelp')} /></p>
       <textarea
         value={paste}
         onChange={(e) => {
@@ -2330,7 +2368,7 @@ function SettingsModal({ open, onClose, player, config, onRestore, onLeave, inst
       </div>
       {tab === 'backup' ? (
         <div className="space-y-3">
-          <p className="text-ivory-100/85"><Rich text={tr('backupHelp')} /></p>
+          <p className="text-ivory-100/90"><Rich text={tr('backupHelp')} /></p>
           {open && <SaveCodeBox player={player} config={config} />}
         </div>
       ) : (
@@ -2384,7 +2422,7 @@ function InstallSheet({ open, onClose, player, config }) {
         {ios && !iosSafari ? (
           <div className="rounded-2xl bg-red-800/70 border border-red-300/60 p-4">
             <p className="font-bold text-lg">{tr('iosSafariOnly')}</p>
-            <p className="mt-1 text-ivory-100/85">{tr('iosSafariOnlyBody')}</p>
+            <p className="mt-1 text-ivory-100/90">{tr('iosSafariOnlyBody')}</p>
             <button className="btn-press mt-3 min-h-[48px] px-4 rounded-xl bg-white text-red-800 font-bold inline-flex items-center gap-2" onClick={() => copyText(defaultBaseUrl())}>
               <Copy className="w-4 h-4" /> {tr('copyGameLink')}
             </button>
@@ -2425,7 +2463,7 @@ function InstallSheet({ open, onClose, player, config }) {
         {player && player.slots.some(Boolean) && (
           <div className="rounded-2xl bg-gold-400/10 border border-gold-400/50 p-4 space-y-3">
             <p className="font-bold text-lg">{tr('haveCards')}</p>
-            <p className="text-ivory-100/85">
+            <p className="text-ivory-100/90">
               {ios ? tr('haveCardsIOS') : tr('haveCardsOther')}
             </p>
             <SaveCodeBox player={player} config={config} />
@@ -2547,7 +2585,7 @@ function ScannerModal({ open, onClose, onResult, onTypeInstead }) {
             <X className="w-6 h-6" />
           </button>
         </div>
-        <div className="flex-1 flex items-center justify-center px-8 py-2">
+        <div className="flex-1 flex items-center justify-center px-8 py-2 [@media(max-height:480px)]:hidden">
           <div className="relative w-full aspect-square" style={{ maxWidth: 'min(280px, 45vh)' }}>
             {['top-0 left-0 border-t-4 border-l-4 rounded-tl-2xl', 'top-0 right-0 border-t-4 border-r-4 rounded-tr-2xl', 'bottom-0 left-0 border-b-4 border-l-4 rounded-bl-2xl', 'bottom-0 right-0 border-b-4 border-r-4 rounded-br-2xl'].map((c) => (
               <span key={c} className={`absolute w-12 h-12 border-gold-400 ${c}`} />
@@ -2583,7 +2621,7 @@ function HostPanel({ open, onClose, config, onSave, onReset, onPrint }) {
     if (open) {
       setPin('');
       setPinErr(false);
-      setDraft({ ...config, prompts: config.prompts.map((_, i) => stationPrompt(config, i)) });
+      setDraft({ ...config, prompts: config.prompts.map((_, i) => plainText(stationPrompt(config, i))) });
       setErrs([]);
       setResetArm(false);
       setCopied(false);
@@ -2605,7 +2643,7 @@ function HostPanel({ open, onClose, config, onSave, onReset, onPrint }) {
   /** Validate and save the draft; returns true when saved. */
   const saveDraft = () => {
     // Untouched default prompts (in either language) are stored as "default" so they stay bilingual.
-    const prompts = draft.prompts.map((pr, i) => (isDefaultPrompt(draft, i) ? DEFAULT_CONFIG.prompts[i] : pr));
+    const prompts = draft.prompts.map((pr, i) => (isDefaultPrompt(draft, i) ? DEFAULT_CONFIG.prompts[i] : plainText(pr)));
     const d = { ...draft, prompts, words: draft.words.map(normalizeWord), salt: draft.salt.trim() };
     const e = validate(d);
     setErrs(e);
@@ -2851,6 +2889,10 @@ export default function App() {
   const inApp = useMemo(isInAppBrowser, []);
   const install = useInstall();
   const [scanning, setScanning] = useState(false);
+  // A toast must never sit on top of a sheet, the showdown or the scanner: clear it when one opens.
+  useEffect(() => {
+    if (modal || showdown || scanning) setToast(null);
+  }, [modal, showdown, scanning]);
   const toastTimer = useRef(0);
   const urlHandled = useRef(false);
   const showdownQueued = useRef(false);
@@ -2871,7 +2913,7 @@ export default function App() {
   const notify = useCallback((msg, tone = 'good') => {
     setToast({ msg, tone });
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), tone === 'bad' ? 8000 : 5000);
+    toastTimer.current = setTimeout(() => setToast(null), tone === 'bad' ? 8000 : 4000);
   }, []);
 
   /** Flip a slot face-down then face-up; celebrate pairs+; auto-open showdown at 5/5. */
@@ -3078,7 +3120,7 @@ export default function App() {
           {!bannerHidden && count < 2 && (
             <div className="rounded-2xl bg-felt-950/60 border border-gold-400/50 pl-3 py-1 flex gap-2 items-center" data-testid="tab-tip">
               <Lightbulb className="w-6 h-6 shrink-0 text-gold-300" aria-hidden="true" />
-              <p className="flex-1 text-base font-semibold leading-snug">
+              <p className="flex-1 min-w-0 break-words text-base font-semibold leading-snug">
                 {install.installed ? tr('tipInstalled') : tr('tipBrowser')}
               </p>
               <button
