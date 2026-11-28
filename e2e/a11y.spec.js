@@ -21,11 +21,11 @@ test('phone Back button closes a sheet instead of leaving the game', async ({ pa
   await expect(page.getByTestId('player-name')).toBeVisible();
 });
 
-test('header stays stuck while scrolling and the page behind a sheet is locked', async ({ page, browserName }) => {
+test('the dock stays on screen while scrolling and the page behind a sheet is locked', async ({ page, browserName }) => {
   await join(page);
   await page.evaluate(() => window.scrollTo(0, 400));
-  const top = await page.locator('header').evaluate((h) => h.getBoundingClientRect().top);
-  expect(top).toBeGreaterThanOrEqual(-1);
+  const { bottom, h } = await page.locator('nav.dock').evaluate((d) => ({ bottom: d.getBoundingClientRect().bottom, h: window.innerHeight }));
+  expect(bottom).toBeLessThanOrEqual(h + 1);
   await page.getByTestId('menu-btn').click();
   const before = await page.evaluate(() => window.scrollY);
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden');
@@ -76,7 +76,7 @@ test('every visible control is at least 44×44 on the main screens', async ({ pa
   expect(await small()).toEqual([]);
 });
 
-test('wrong dealer PIN gets a PIN-specific message; toasts sit at the bottom', async ({ page }) => {
+test('wrong dealer PIN gets a PIN-specific message; toasts sit at the top', async ({ page }) => {
   await join(page);
   await page.getByTestId('enter-code-btn').click();
   await page.getByTestId('station-tile-4').click();
@@ -87,8 +87,8 @@ test('wrong dealer PIN gets a PIN-specific message; toasts sit at the bottom', a
   await unlock(page, 'SNACKS');
   const toast = page.getByTestId('toast');
   await expect(toast).toBeVisible({ timeout: 3000 });
-  const { y, h } = await toast.evaluate((t) => ({ y: t.getBoundingClientRect().bottom, h: window.innerHeight }));
-  expect(h - y).toBeLessThan(80);
+  const top = await toast.evaluate((t) => t.getBoundingClientRect().top);
+  expect(top).toBeLessThan(80);
 });
 
 test('closing a sheet with X leaves no dead Back presses', async ({ page }) => {

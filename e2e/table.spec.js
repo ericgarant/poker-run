@@ -1,0 +1,66 @@
+import { expect, test } from '@playwright/test';
+
+async function join(page, name = 'Mamie Lise') {
+  await page.goto('/');
+  await page.getByTestId('name-input').fill(name);
+  await page.getByTestId('join-btn').click();
+  await expect(page.getByTestId('player-name')).toHaveText(name);
+}
+async function unlock(page, code) {
+  await page.getByTestId('enter-code-btn').click();
+  await page.getByTestId('code-input').fill(code);
+  await page.getByTestId('unlock-submit').click();
+}
+
+test('the table: station chips, next-station card, close-up card, sound switch', async ({ page }) => {
+  await join(page);
+  // nothing collected yet; the next station is the first one
+  await expect(page.getByTestId('trail-1')).toHaveAttribute('data-done', '0');
+  await expect(page.getByTestId('next-station')).toContainText('Coin des collations');
+
+  await unlock(page, 'SNACKS');
+  await expect(page.getByTestId('trail-1')).toHaveAttribute('data-done', '1');
+  await expect(page.getByTestId('fan-card-1')).toBeVisible();
+
+  // a Secret Dealer chip opens the code sheet straight on that dealer's PIN
+  await page.getByTestId('trail-4').click();
+  await expect(page.getByTestId('code-input')).toHaveAttribute('inputmode', 'numeric');
+  await page.getByTestId('code-input').fill('1955');
+  await page.getByTestId('unlock-submit').click();
+  await expect(page.getByTestId('trail-4')).toHaveAttribute('data-done', '1');
+
+  // tap a card in the hand to see it up close
+  await page.getByTestId('fan-card-1').click();
+  const zoom = page.getByTestId('card-zoom');
+  await expect(zoom).toBeVisible();
+  await expect(zoom).toContainText('Station 1');
+  await page.getByTestId('zoom-close').click();
+  await expect(zoom).toHaveCount(0);
+
+  // trading needs two cards; with two it is open
+  await expect(page.getByTestId('trade-badge')).toHaveText('2');
+
+  // the sound switch is remembered
+  await page.getByTestId('menu-btn').click();
+  const sw = page.getByTestId('sound-toggle');
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  expect(await page.evaluate(() => localStorage.getItem('pokerrun.muted'))).toBe('1');
+  await page.reload();
+  await page.getByTestId('menu-btn').click();
+  await expect(page.getByTestId('sound-toggle')).toHaveAttribute('aria-checked', 'false');
+  // the host panel is reachable from the menu while playing
+  await page.getByTestId('settings-host').click();
+  await expect(page.getByTestId('host-pin')).toBeVisible();
+});
+
+test('the showdown waits for the player at 5/5', async ({ page }) => {
+  await join(page, 'Pépère');
+  for (const c of ['SNACKS', 'PHOTOS', 'COUCH', '1955', '2026']) await unlock(page, c);
+  await expect(page.getByTestId('card-count')).toHaveText('5 / 5 cartes');
+  await page.waitForTimeout(2500);
+  await expect(page.getByTestId('showdown')).toHaveCount(0);
+  await page.getByTestId('to-showdown').click();
+  await expect(page.getByTestId('showdown-score')).toBeVisible();
+});

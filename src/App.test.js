@@ -37,6 +37,7 @@ import {
   parseReturnCode,
   returnCode,
   shuffledDeck,
+  parseAnyScan,
 } from './App.jsx';
 
 const h = (s) => s.split(' ');
@@ -358,5 +359,16 @@ describe('social: multiple trades, Meet & Greet joker', () => {
     expect(old.trades).toHaveLength(1);
     expect(old.trade.pending.returnCode).toBe('AS3');
     expect(unpackParts(packParts('QC5', 'Mamie | Rose'))).toEqual(['QC5', 'Mamie | Rose']);
+  });
+});
+
+describe('main scanner', () => {
+  it('tells stations, hellos and trade codes apart', () => {
+    expect(parseAnyScan('https://x.test/poker-run/?code=COUCH')).toMatchObject({ kind: 'station', code: 'COUCH' });
+    expect(parseAnyScan('SNACKS')).toMatchObject({ kind: 'station', code: 'SNACKS' });
+    expect(parseAnyScan(qrPayload('hello', packParts('AB12', '🦊', 'Léo')))).toEqual({ kind: 'hello', value: packParts('AB12', '🦊', 'Léo') });
+    expect(parseAnyScan(qrPayload('offer', packParts('KH3', 'Léo')))).toMatchObject({ kind: 'offer' });
+    expect(parseAnyScan(qrPayload('return', packParts('2C7', 'Mia')))).toMatchObject({ kind: 'return' });
+    expect(parseAnyScan('https://example.com/other')).toBe(null);
   });
 });

@@ -52,6 +52,9 @@ test('join, unlock all five stations, duplicate guard, showdown', async ({ page 
   await unlock(page, '2026');
 
   await expect(page.getByTestId('card-count')).toHaveText('5 / 5 cartes');
+  // the showdown waits for the player: a button appears at 5/5
+  await expect(page.getByTestId('showdown')).toHaveCount(0);
+  await page.getByTestId('to-showdown').click();
   await expect(page.getByTestId('showdown')).toBeVisible({ timeout: 6000 });
   const score = Number(await page.getByTestId('showdown-score').textContent());
   expect(score).toBeGreaterThanOrEqual(0);
@@ -95,7 +98,7 @@ test('two-phone trade handshake', async ({ browser }, testInfo) => {
   for (const p of [a, b]) {
     await unlock(p, 'SNACKS');
     await unlock(p, 'PHOTOS');
-    await expect(p.getByTestId('trade-badge')).toHaveText('2 échanges restants');
+    await expect(p.getByTestId('trade-badge')).toHaveText('2');
   }
   const a1 = await cardOf(a, 1);
   const b2 = await cardOf(b, 2);
@@ -128,8 +131,8 @@ test('two-phone trade handshake', async ({ browser }, testInfo) => {
   await expect.poll(() => cardOf(a, 1)).toBe(b2);
   await a.getByTestId('trade-close').click();
   // two trades per player by default: one left each
-  await expect(a.getByTestId('trade-badge')).toHaveText('1 échange restant');
-  await expect(b.getByTestId('trade-badge')).toHaveText('1 échange restant');
+  await expect(a.getByTestId('trade-badge')).toHaveText('1');
+  await expect(b.getByTestId('trade-badge')).toHaveText('1');
   await noHorizontalScroll(a);
   await ctxA.close();
   await ctxB.close();

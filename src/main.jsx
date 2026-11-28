@@ -4,6 +4,9 @@ import '@fontsource/playfair-display/latin-700.css';
 import '@fontsource/playfair-display/latin-900.css';
 import './index.css';
 import App from './App.jsx';
+import { installAudioUnlock } from './sound.js';
+
+installAudioUnlock();
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
