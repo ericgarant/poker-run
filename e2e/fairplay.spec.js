@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { hostPin } from '../src/game.js';
 import { openTrade, settleDeal, handCodeOf } from './helpers.js';
 
 async function join(page, name) {
@@ -126,7 +127,7 @@ test('host check verifies genuine hands, flags edited ones, matches trades and r
   const h = await H.newPage();
   await h.goto('/');
   await h.getByTestId('host-gear').click();
-  await h.getByTestId('host-pin').fill('0000');
+  await h.getByTestId('host-pin').fill(hostPin());
   await h.getByTestId('host-enter').click();
   await h.getByTestId('check-hands').click();
   for (const code of [codeA, codeC]) {
@@ -162,7 +163,7 @@ test('rejoining under a new name is flagged to the host', async ({ page, browser
   const h = await H.newPage();
   await h.goto('/');
   await h.getByTestId('host-gear').click();
-  await h.getByTestId('host-pin').fill('0000');
+  await h.getByTestId('host-pin').fill(hostPin());
   await h.getByTestId('host-enter').click();
   await h.getByTestId('check-hands').click();
   await h.getByTestId('check-input').fill(code);

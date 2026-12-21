@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { dealTwo, encodeSave, keepFromDeal, newPlayer, tradeReceipt } from '../src/game.js';
+import { dealTwo, encodeSave, keepFromDeal, newPlayer, tradeReceipt, hostPin } from '../src/game.js';
 
 const played = (name, n = 3) => {
   let p = newPlayer(name, '🦊');
@@ -18,7 +18,7 @@ test('host check: a trade the partner never made is flagged and kept out of the 
   const bobby = played('Bobby', 5);
   await page.goto('/');
   await page.getByTestId('host-gear').click();
-  await page.getByTestId('host-pin').fill('0000');
+  await page.getByTestId('host-pin').fill(hostPin());
   await page.getByTestId('host-enter').click();
   await page.getByTestId('check-hands').click();
   for (const p of [fake, bobby]) {
@@ -60,7 +60,7 @@ test('the host scans the big compact QR from the showdown screen', async ({ brow
   const h = await H.newPage();
   await h.goto('/');
   await h.getByTestId('host-gear').click();
-  await h.getByTestId('host-pin').fill('0000');
+  await h.getByTestId('host-pin').fill(hostPin());
   await h.getByTestId('host-enter').click();
   await h.getByTestId('check-hands').click();
   await h.getByTestId('check-input').fill(code);

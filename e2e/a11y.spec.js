@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { hostPin } from '../src/game.js';
 import { settleDeal } from './helpers.js';
 
 async function join(page, name = 'Tester') {
@@ -124,7 +125,7 @@ test('printed clue cards are in French only', async ({ page }) => {
   await expect(page.getByTestId('welcome-restore')).toHaveCount(0);
   await expect(page.getByTestId('welcome-dealer')).toHaveCount(0);
   await page.getByTestId('host-gear').click();
-  await page.getByTestId('host-pin').fill('0000');
+  await page.getByTestId('host-pin').fill(hostPin());
   await page.getByTestId('host-enter').click();
   await expect(page.getByTestId('dealer-mode-personal')).toHaveCount(0); // one PIN per dealer, for everyone
   await page.getByTestId('print-clues').click();
