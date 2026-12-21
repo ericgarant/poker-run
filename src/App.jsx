@@ -783,12 +783,11 @@ function Toast({ toast, onDismiss }) {
  * 4. SCREENS & MODALS
  * ===================================================================== */
 
-// Christmas set. Emoji that older phones show too (no recent combined emoji such as 🧑‍🎄).
-const AVATARS = ['🎅', '🤶', '🧝', '🦌', '⛄', '🎄', '🎁', '🔔', '⭐', '❄️', '🧦', '🍪', '🥛', '🕯️', '🍬', '🎀', '🛷', '🐧', '🦉', '🦊'];
+const AVATARS = ['🦊', '🐼', '🐸', '🦄', '🐙', '🦁', '🐯', '🐨', '🐵', '🐧', '🦖', '🐢', '🐝', '🦋', '🌻', '🍕', '🚀', '⭐', '🎩', '👑'];
 
 function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall }) {
   const [name, setName] = useState('');
-  const [avatar, setAvatar] = useState('🎅');
+  const [avatar, setAvatar] = useState('🦊');
   const can = name.trim().length >= 1;
   return (
     <main className="safe-top safe-x">
