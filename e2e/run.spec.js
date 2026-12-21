@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { hostPin } from '../src/game.js';
 import { openTrade, settleDeal } from './helpers.js';
 
 async function join(page, name, path = '/') {
@@ -133,7 +134,7 @@ test('host panel, custom words travel via link, print view', async ({ page }) =>
   await page.getByTestId('host-pin').fill('1234');
   await page.getByTestId('host-enter').click();
   await expect(page.getByText('NIP incorrect.')).toBeVisible();
-  await page.getByTestId('host-pin').fill('0000');
+  await page.getByTestId('host-pin').fill(hostPin());
   await page.getByTestId('host-enter').click();
   await page.getByTestId('host-word-1').fill('PIZZA');
   await page.getByTestId('host-save').click();

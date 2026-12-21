@@ -114,6 +114,18 @@ export function shuffledDeck(name, salt = DEFAULT_SALT) {
   return deck;
 }
 
+/** Host PIN: 1000 + the day of the year on the phone's date (Dec. 21, 2026 → day 355 → 1355). */
+export function hostPin(date = new Date()) {
+  const day = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()) - new Date(date.getFullYear(), 0, 1)) / 86400000) + 1;
+  return String(1000 + day);
+}
+
+/** A short fingerprint of the code de brassage. A hand carries it, so the host can tell a hand
+ * dealt for another game (an older code) from a hand with wrong cards. */
+export function gameTag(salt = DEFAULT_SALT) {
+  return cyrb128('GAME|' + salt)[1] & 0xffff;
+}
+
 /** Rules of this version of the game: 2 = each station deals two cards and the player keeps one.
  * Saved hands carry it, so the host's phone can tell when someone plays an older copy. */
 export const RULES_VERSION = 2;
@@ -616,6 +628,9 @@ export function normalizePlayer(p) {
  */
 export function verifyHand(p0, salt = DEFAULT_SALT, tradeLimit = 2) {
   const p = normalizePlayer(p0);
+  // Dealt for another game: its cards come from another shuffle, so checking them says nothing.
+  const tag = p.salt ? gameTag(p.salt) : p.game;
+  if (tag != null && tag !== gameTag(salt)) return { ok: false, problems: ['game'] };
   const problems = [];
   const deck = shuffledDeck(p.name, salt);
   const pos = Number(p.deckPos) || 0;
@@ -715,7 +730,11 @@ export function encodeHandCode(player) {
   const cards = (arr) => {
     b.push(arr.length, ...arr.map(cardByte));
   };
-  b.push(1, p.rules || 1, Math.min(255, p.joinNo || 1), Math.min(255, Number(p.deckPos) || 0));
+  const tag = p.salt ? gameTag(p.salt) : p.game;
+  // Version 2 adds the game tag; a hand that doesn't know its game keeps version 1.
+  if (tag != null) b.push(2, (tag >>> 8) & 255, tag & 255);
+  else b.push(1);
+  b.push(p.rules || 1, Math.min(255, p.joinNo || 1), Math.min(255, Number(p.deckPos) || 0));
   str(p.name);
   str(p.avatar);
   b.push(...p.slots.map((c) => (c ? cardByte(c) : NO_CARD)));
@@ -770,7 +789,9 @@ export function decodeHandCode(code) {
       return DECK_ORDER[x];
     };
     const cards = () => Array.from({ length: byte() }, card).filter(Boolean);
-    if (byte() !== 1) return null;
+    const version = byte();
+    if (version !== 1 && version !== 2) return null;
+    const game = version === 2 ? byte() * 256 + byte() : undefined;
     const rules = byte();
     const joinNo = byte();
     const deckPos = byte();
@@ -803,6 +824,7 @@ export function decodeHandCode(code) {
       met,
       rules,
       joinNo,
+      ...(game !== undefined ? { game } : {}),
       trade: {},
       deal: station !== NO_CARD && dealCards.length ? { station, cards: dealCards } : null,
       showdownSeen: slots.every(Boolean),
@@ -823,8 +845,9 @@ export function decodeAnyHand(code) {
 function chk(str) {
   return (cyrb128('SAVE|' + str)[2] % 1296).toString(36).toUpperCase().padStart(2, '0');
 }
-export function newPlayer(name, avatar) {
+export function newPlayer(name, avatar, salt) {
   return {
+    ...(salt ? { salt } : {}),
     name: String(name).trim().slice(0, 24),
     avatar,
     slots: [null, null, null, null, null],

@@ -3,6 +3,9 @@ import qrcode from 'qrcode-generator';
 import jsQR from 'jsqr';
 import {
   DEFAULT_CONFIG,
+  gameTag,
+  encodeHandCode,
+  decodeHandCode,
   HAND_CLASS_COUNT,
   decodeConfig,
   decodeSave,
@@ -290,6 +293,34 @@ describe('fair play', () => {
     expect(verifyHand({ ...traded, given: [gave, p.slots[1]] }).ok).toBe(false);
     // different shuffle code -> doesn't add up
     expect(verifyHand(p, 'OTHER-SALT').ok).toBe(false);
+  });
+});
+
+describe('game tag: a hand knows its code de brassage', () => {
+  const dealtIn = (salt) => {
+    let p = newPlayer('Testeur', '🦊', salt);
+    for (let i = 0; i < 5; i++) p = playStation(p, i, 0, salt);
+    return p;
+  };
+  it('a hand from another game is reported as such, not as wrong cards', () => {
+    const p = dealtIn('NOEL-2026');
+    expect(verifyHand(p, 'NOEL-2026').ok).toBe(true);
+    expect(verifyHand(p, 'FETE-2027')).toEqual({ ok: false, problems: ['game'] });
+  });
+  it('the compact hand code carries the tag', () => {
+    const p = dealtIn('NOEL-2026');
+    const d = decodeHandCode(encodeHandCode(p)).player;
+    expect(d.game).toBe(gameTag('NOEL-2026'));
+    expect(verifyHand(d, 'NOEL-2026').ok).toBe(true);
+    expect(verifyHand(d, 'FETE-2027').problems).toEqual(['game']);
+  });
+  it('a hand without a tag (older app) still decodes and is checked card by card', () => {
+    let p = newPlayer('Ancien', '🦊');
+    for (let i = 0; i < 5; i++) p = playStation(p, i, 0);
+    const d = decodeHandCode(encodeHandCode(p)).player;
+    expect(d.game).toBeUndefined();
+    expect(verifyHand(d).ok).toBe(true);
+    expect(verifyHand(d, 'FETE-2027').problems).toContain('cards');
   });
 });
 

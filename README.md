@@ -14,7 +14,7 @@ A phone-first card game for an indoor family poker run. Players find 5 stations 
 
 ## How a party works
 
-1. **Host setup.** Open the game, tap the faint ⚙︎ gear in the bottom-right corner of the welcome screen (or ☰ → **Panneau de l’hôte** while playing), and enter PIN **0000**.
+1. **Host setup.** Open the game, tap the faint ⚙︎ gear in the bottom-right corner of the welcome screen (or ☰ → **Panneau de l’hôte** while playing), and enter the host PIN: **1000 + today’s day of the year** (e.g. December 21, 2026 is day 355 → **1355**; party night, December 24 → **1358**).
    - Change the secret words, dealer PINs and deck salt if you like, then save.
    - Print the clue cards.
 2. **Hide the cards.**

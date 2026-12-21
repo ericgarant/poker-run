@@ -90,6 +90,8 @@ import {
   tradeReceipt,
   unpackParts,
   verifyHand,
+  gameTag,
+  hostPin,
 } from './game.js';
 import { tr, _STRINGS } from './strings.js';
 
@@ -180,6 +182,16 @@ function loadConfig() {
     /* ignore corrupt config */
   }
   return { ...DEFAULT_CONFIG };
+}
+/** How many times someone joined on this phone in this game (one code de brassage).
+ * Stored as "<game tag>:<count>"; a new code starts again at 1. An older plain count belongs to the default game. */
+function nextJoin(salt) {
+  const raw = String(store.get(KEY_JOINS) || '');
+  const m = raw.match(/^(\d+):(\d+)$/);
+  const tag = gameTag(salt);
+  const prev = m ? (Number(m[1]) === tag ? Number(m[2]) : 0) : salt === DEFAULT_CONFIG.salt ? Number(raw) || 0 : 0;
+  store.set(KEY_JOINS, `${tag}:${prev + 1}`);
+  return prev + 1;
 }
 function loadPlayer() {
   try {
@@ -1148,6 +1160,23 @@ function JokerConfirm({ open, card, onCancel, onConfirm }) {
           </BigButton>
         </div>
       )}
+    </Modal>
+  );
+}
+
+/** New settings with another code de brassage reached a phone that already holds a hand from the old game. */
+function NewGameModal({ open, onKeep, onRestart }) {
+  return (
+    <Modal open={open} onClose={onKeep} title={tr('newGameTitle')} icon={<Sparkles className="w-6 h-6 text-gold-300" />} testId="newgame-modal">
+      <div className="space-y-4">
+        <p>{tr('newGameHelp')}</p>
+        <BigButton onClick={onRestart} testId="newgame-restart">
+          {tr('newGameRestart')}
+        </BigButton>
+        <BigButton variant="ghost" onClick={onKeep} testId="newgame-keep">
+          {tr('newGameKeep')}
+        </BigButton>
+      </div>
     </Modal>
   );
 }
@@ -2941,7 +2970,7 @@ function HelloModal({ open, onClose, player, setPlayer, config, onCardChanged, n
   }, [open, scanned]);
 
   const applyJoker = () => {
-    const next = jokerSwap(player, sel, config.salt);
+    const next = jokerSwap(player, sel, player.salt || config.salt);
     if (!next) return;
     const slot = sel;
     setPlayer(next);
@@ -3257,7 +3286,7 @@ function HostCheckModal({ open, onClose, config }) {
       })
       // Genuine hands first (a failed check never outranks anyone), then complete hands, then score.
       .sort((a, b) => Number(b.ok) - Number(a.ok) || Number(b.complete) - Number(a.complete) || (b.h.score ?? -1) - (a.h.score ?? -1));
-  }, [saves, config.salt]);
+  }, [saves, config.salt, config.tradeLimit]);
 
   return (
     <>
@@ -3318,6 +3347,7 @@ function HostCheckModal({ open, onClose, config }) {
                     {ok ? <Check className="inline w-4 h-4 -mt-0.5" /> : <AlertTriangle className="inline w-4 h-4 -mt-0.5" />} {ok ? tr('checkOk') : problems.every((x) => x === 'receipt') ? tr('checkTradeVerdict') : tr('checkBad')}
                   </li>
                   {p.joinNo > 1 && <li className="text-red-200">⚠︎ {tr('checkJoins', { n: p.joinNo })}</li>}
+                  {!ok && problems.includes('game') && <li className="text-red-200" data-testid="check-game">⚠︎ {tr('checkOtherGame')}</li>}
                   {!ok && problems.includes('partners') && <li className="text-red-200">⚠︎ {tr('checkSamePartner')}</li>}
                   {!ok && problems.includes('met') && <li className="text-red-200">⚠︎ {tr('checkBadHello')}</li>}
                   {!ok && problems.includes('burn') && <li className="text-red-200" data-testid="check-burn">⚠︎ {tr('checkBurn')}</li>}
@@ -3437,7 +3467,7 @@ function HostPanel({ open, onClose, config, onSave, onReset, onPrint, onCheck })
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            if (pin === '0000') setAuthed(true);
+            if (pin === hostPin()) setAuthed(true);
             else setPinErr(true);
           }}
         >
@@ -3690,6 +3720,30 @@ export default function App() {
     store.set(KEY_CONFIG, JSON.stringify({ ...val, v: 2 }));
   }, []);
 
+  // A hand belongs to the game (code de brassage) it was dealt in. A hand from before this change
+  // adopts the current code. When another code arrives, a hand with no cards yet just follows it;
+  // a hand in progress asks, since the host would refuse its cards.
+  const [otherGame, setOtherGame] = useState(false);
+  const keptSalt = useRef(null);
+  useEffect(() => {
+    const p = playerRef.current;
+    if (!p) return setOtherGame(false);
+    if (!p.salt || p.salt === config.salt) return setOtherGame(false);
+    const started = p.slots.some(Boolean) || p.deal || (p.deckPos || 0) > 0 || (p.met || []).length || (p.trades || []).length || (p.trade && Object.keys(p.trade).length);
+    if (!started) setPlayer({ ...p, salt: config.salt });
+    else setOtherGame(keptSalt.current !== config.salt);
+  }, [config.salt, player && player.salt, player && player.name, setPlayer]);
+  useEffect(() => {
+    const p = playerRef.current;
+    if (p && !p.salt) setPlayer({ ...p, salt: configRef.current.salt });
+  }, [player && player.name, setPlayer]);
+  const restartForNewGame = () => {
+    const p = playerRef.current;
+    setPlayer({ ...newPlayer(p.name, p.avatar, configRef.current.salt), joinNo: nextJoin(configRef.current.salt) });
+    setRevealed(new Set());
+    setOtherGame(false);
+  };
+
   const notify = useCallback((msg, tone = 'good') => {
     setToast({ msg, tone });
     clearTimeout(toastTimer.current);
@@ -3730,7 +3784,7 @@ export default function App() {
       if (p.slots[i]) return { status: 'dup', station: i };
       if (p.deal) return { status: 'busy', station: p.deal.station };
       // Deal two cards and save them before showing anything: reopening the app shows the same deal.
-      const { cards, deckPos } = dealTwo(p, cfg.salt);
+      const { cards, deckPos } = dealTwo(p, p.salt || cfg.salt);
       if (!cards.length) return { status: 'bad' };
       setPlayer({ ...p, deckPos, deal: { station: i, cards } });
       return { status: 'ok', station: i };
@@ -3835,14 +3889,13 @@ export default function App() {
   }, []);
 
   const join = (name, avatar) => {
-    const joins = (Number(store.get(KEY_JOINS)) || 0) + 1;
-    store.set(KEY_JOINS, String(joins));
+    const joins = nextJoin(configRef.current.salt);
     try {
       window.scrollTo(0, 0);
     } catch {
       /* ignore */
     }
-    setPlayer({ ...newPlayer(name, avatar), joinNo: joins });
+    setPlayer({ ...newPlayer(name, avatar, configRef.current.salt), joinNo: joins });
     setRevealed(new Set());
     if (pendingCode) {
       const code = pendingCode;
@@ -3960,7 +4013,7 @@ export default function App() {
       : [];
   const confirmJoker = () => {
     const slot = jokerSlot;
-    const next = jokerSwap(player, slot, config.salt);
+    const next = jokerSwap(player, slot, player.salt || config.salt);
     setJokerSlot(null);
     if (!next) return;
     setPlayer(next);
@@ -4150,6 +4203,14 @@ export default function App() {
         onScannedUsed={() => setScanned(null)}
         startSlot={tradeStart}
         onStartUsed={() => setTradeStart(null)}
+      />
+      <NewGameModal
+        open={otherGame && !modal && !showdown && !scanning}
+        onRestart={restartForNewGame}
+        onKeep={() => {
+          keptSalt.current = config.salt;
+          setOtherGame(false);
+        }}
       />
       <JokerConfirm open={jokerSlot !== null && !!player.slots[jokerSlot]} card={jokerSlot !== null ? player.slots[jokerSlot] : null} onCancel={() => setJokerSlot(null)} onConfirm={confirmJoker} />
       <SettingsModal
