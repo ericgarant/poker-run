@@ -731,8 +731,14 @@ export function encodeHandCode(player) {
     b.push(arr.length, ...arr.map(cardByte));
   };
   const tag = p.salt ? gameTag(p.salt) : p.game;
-  // Version 2 adds the game tag; a hand that doesn't know its game keeps version 1.
-  if (tag != null) b.push(2, (tag >>> 8) & 255, tag & 255);
+  // Version 3: a flags byte, then the game tag (bit 1) and the player's random id (bit 2).
+  // Version 2 carried only the tag; a hand with neither keeps version 1.
+  const id = Number.isInteger(p.id) ? p.id & 0xffff : null;
+  if (id != null) {
+    b.push(3, (tag != null ? 1 : 0) | 2);
+    if (tag != null) b.push((tag >>> 8) & 255, tag & 255);
+    b.push((id >>> 8) & 255, id & 255);
+  } else if (tag != null) b.push(2, (tag >>> 8) & 255, tag & 255);
   else b.push(1);
   b.push(p.rules || 1, Math.min(255, p.joinNo || 1), Math.min(255, Number(p.deckPos) || 0));
   str(p.name);
@@ -790,8 +796,10 @@ export function decodeHandCode(code) {
     };
     const cards = () => Array.from({ length: byte() }, card).filter(Boolean);
     const version = byte();
-    if (version !== 1 && version !== 2) return null;
-    const game = version === 2 ? byte() * 256 + byte() : undefined;
+    if (version < 1 || version > 3) return null;
+    const flags = version === 3 ? byte() : version === 2 ? 1 : 0;
+    const game = flags & 1 ? byte() * 256 + byte() : undefined;
+    const id = flags & 2 ? byte() * 256 + byte() : undefined;
     const rules = byte();
     const joinNo = byte();
     const deckPos = byte();
@@ -825,6 +833,7 @@ export function decodeHandCode(code) {
       rules,
       joinNo,
       ...(game !== undefined ? { game } : {}),
+      ...(id !== undefined ? { id } : {}),
       trade: {},
       deal: station !== NO_CARD && dealCards.length ? { station, cards: dealCards } : null,
       showdownSeen: slots.every(Boolean),
@@ -845,8 +854,14 @@ export function decodeAnyHand(code) {
 function chk(str) {
   return (cyrb128('SAVE|' + str)[2] % 1296).toString(36).toUpperCase().padStart(2, '0');
 }
+/** A random id for one player on one phone, so the host can tell two players with the same name apart. */
+export function newPlayerId() {
+  return 1 + Math.floor(Math.random() * 0xfffe);
+}
+
 export function newPlayer(name, avatar, salt) {
   return {
+    id: newPlayerId(),
     ...(salt ? { salt } : {}),
     name: String(name).trim().slice(0, 24),
     avatar,

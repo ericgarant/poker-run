@@ -314,8 +314,20 @@ describe('game tag: a hand knows its code de brassage', () => {
     expect(verifyHand(d, 'NOEL-2026').ok).toBe(true);
     expect(verifyHand(d, 'FETE-2027').problems).toEqual(['game']);
   });
+  it('the hand code carries the player id, with or without a tag', () => {
+    const p = { ...dealtIn('NOEL-2026'), id: 4242 };
+    const d = decodeHandCode(encodeHandCode(p)).player;
+    expect(d.id).toBe(4242);
+    expect(d.game).toBe(gameTag('NOEL-2026'));
+    const { salt, ...noSalt } = p;
+    const e = decodeHandCode(encodeHandCode(noSalt)).player;
+    expect(e.id).toBe(4242);
+    expect(e.game).toBeUndefined();
+    expect(verifyHand(e, salt).ok).toBe(true);
+  });
   it('a hand without a tag (older app) still decodes and is checked card by card', () => {
     let p = newPlayer('Ancien', '🦊');
+    delete p.id;
     for (let i = 0; i < 5; i++) p = playStation(p, i, 0);
     const d = decodeHandCode(encodeHandCode(p)).player;
     expect(d.game).toBeUndefined();

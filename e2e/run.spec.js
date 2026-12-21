@@ -5,7 +5,7 @@ import { openTrade, settleDeal } from './helpers.js';
 async function join(page, name, path = '/') {
   await page.goto(path);
   await page.getByTestId('name-input').fill(name);
-  await page.getByRole('button', { name: 'Avatar 🐼' }).click();
+  await page.getByRole('button', { name: 'Avatar 🦌' }).click();
   await page.getByTestId('join-btn').click();
   await expect(page.getByTestId('player-name')).toHaveText(name);
 }
