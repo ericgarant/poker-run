@@ -92,6 +92,7 @@ import {
   verifyHand,
   gameTag,
   hostPin,
+  newPlayerId,
 } from './game.js';
 import { tr, _STRINGS } from './strings.js';
 
@@ -782,11 +783,12 @@ function Toast({ toast, onDismiss }) {
  * 4. SCREENS & MODALS
  * ===================================================================== */
 
-const AVATARS = ['🦊', '🐼', '🐸', '🦄', '🐙', '🦁', '🐯', '🐨', '🐵', '🐧', '🦖', '🐢', '🐝', '🦋', '🌻', '🍕', '🚀', '⭐', '🎩', '👑'];
+// Christmas set. Emoji that older phones show too (no recent combined emoji such as 🧑‍🎄).
+const AVATARS = ['🎅', '🤶', '🧝', '🦌', '⛄', '🎄', '🎁', '🔔', '⭐', '❄️', '🧦', '🍪', '🥛', '🕯️', '🍬', '🎀', '🛷', '🐧', '🦉', '🦊'];
 
 function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall }) {
   const [name, setName] = useState('');
-  const [avatar, setAvatar] = useState('🦊');
+  const [avatar, setAvatar] = useState('🎅');
   const can = name.trim().length >= 1;
   return (
     <main className="safe-top safe-x">
@@ -3225,6 +3227,13 @@ function RevealOverlay({ open, onClose, entries, skipped = [] }) {
 
 const KEY_CHECKS = 'pokerrun.hostChecks.v1';
 
+/** The same player scanned again: same phone id, or (hands from before ids) the same name and avatar. */
+function samePlayer(a, b) {
+  if (dealerName(a.name) !== dealerName(b.name)) return false;
+  if (a.id && b.id) return a.id === b.id;
+  return a.name.trim() === b.name.trim() && (a.avatar || '') === (b.avatar || '');
+}
+
 /** Host: scan each player's showdown QR, verify the cards, match trade receipts and rank everyone. */
 function HostCheckModal({ open, onClose, config }) {
   const [saves, setSaves] = useState(() => {
@@ -3251,21 +3260,29 @@ function HostCheckModal({ open, onClose, config }) {
       return false;
     }
     setErr('');
-    const key = dealerName(d.player.name);
     persist([...saves.filter((s) => {
       const o = decodeAnyHand(s);
-      return !o || dealerName(o.player.name) !== key;
+      return !o || !samePlayer(o.player, d.player);
     }), save]);
     return true;
   };
+  const remove = (p) =>
+    persist(saves.filter((s) => {
+      const o = decodeAnyHand(s);
+      return !o || !samePlayer(o.player, p);
+    }));
   const rows = useMemo(() => {
     const list = saves.map((s) => decodeAnyHand(s)).filter(Boolean).map((d) => d.player);
     // Every trade receipt should appear on exactly two phones, each naming the other as partner.
     const receipts = {};
     for (const p of list) for (const x of p.trades || []) (receipts[x.receipt] = receipts[x.receipt] || []).push({ name: p.name, partner: x.partner });
+    // Two players with the same name get the same cards: flag both until one restarts under another name.
+    const nameCount = {};
+    for (const p of list) nameCount[dealerName(p.name)] = (nameCount[dealerName(p.name)] || 0) + 1;
     return list
       .map((p) => {
-        const v = verifyHand(p, config.salt, config.tradeLimit || 2);
+        const v0 = verifyHand(p, config.salt, config.tradeLimit || 2);
+        const v = nameCount[dealerName(p.name)] > 1 ? { ok: false, problems: [...v0.problems, 'samename'] } : v0;
         const h = describeHand(p.slots);
         const trades = (p.trades || []).map((x) => {
           const entries = receipts[x.receipt] || [];
@@ -3329,7 +3346,7 @@ function HostCheckModal({ open, onClose, config }) {
           <ol className="space-y-2" data-testid="check-list">
             {rows.map(({ p, ok, problems, h, complete, trades }, i) => (
               <li
-                key={p.name}
+                key={`${p.name}|${p.id || p.avatar}`}
                 className={`rounded-2xl p-3 border-2 ${i === 0 && ok && complete ? 'border-gold-400 bg-gold-400/15' : 'border-white/20 bg-white/5'}`}
                 data-testid="check-row"
               >
@@ -3344,9 +3361,17 @@ function HostCheckModal({ open, onClose, config }) {
                 </div>
                 <ul className="mt-2 space-y-1 text-sm font-bold">
                   <li className={ok ? 'text-gold-300' : 'text-red-200'} data-testid="check-verdict">
-                    {ok ? <Check className="inline w-4 h-4 -mt-0.5" /> : <AlertTriangle className="inline w-4 h-4 -mt-0.5" />} {ok ? tr('checkOk') : problems.every((x) => x === 'receipt') ? tr('checkTradeVerdict') : tr('checkBad')}
+                    {ok ? <Check className="inline w-4 h-4 -mt-0.5" /> : <AlertTriangle className="inline w-4 h-4 -mt-0.5" />} {ok ? tr('checkOk') : problems.includes('game') ? tr('checkGameVerdict') : problems.every((x) => x === 'receipt') ? tr('checkTradeVerdict') : problems.every((x) => x === 'samename') ? tr('checkSameNameVerdict') : tr('checkBad')}
                   </li>
                   {p.joinNo > 1 && <li className="text-red-200">⚠︎ {tr('checkJoins', { n: p.joinNo })}</li>}
+                  {problems.includes('samename') && (
+                    <li className="text-red-200" data-testid="check-samename">
+                      ⚠︎ {tr('checkSameName')}{' '}
+                      <button type="button" onClick={() => remove(p)} className="underline text-ivory-50" data-testid="check-remove">
+                        {tr('checkRemove')}
+                      </button>
+                    </li>
+                  )}
                   {!ok && problems.includes('game') && <li className="text-red-200" data-testid="check-game">⚠︎ {tr('checkOtherGame')}</li>}
                   {!ok && problems.includes('partners') && <li className="text-red-200">⚠︎ {tr('checkSamePartner')}</li>}
                   {!ok && problems.includes('met') && <li className="text-red-200">⚠︎ {tr('checkBadHello')}</li>}
@@ -3735,11 +3760,11 @@ export default function App() {
   }, [config.salt, player && player.salt, player && player.name, setPlayer]);
   useEffect(() => {
     const p = playerRef.current;
-    if (p && !p.salt) setPlayer({ ...p, salt: configRef.current.salt });
+    if (p && (!p.salt || !p.id)) setPlayer({ ...p, salt: p.salt || configRef.current.salt, id: p.id || newPlayerId() });
   }, [player && player.name, setPlayer]);
   const restartForNewGame = () => {
     const p = playerRef.current;
-    setPlayer({ ...newPlayer(p.name, p.avatar, configRef.current.salt), joinNo: nextJoin(configRef.current.salt) });
+    setPlayer({ ...newPlayer(p.name, p.avatar, configRef.current.salt), id: p.id || newPlayerId(), joinNo: nextJoin(configRef.current.salt) });
     setRevealed(new Set());
     setOtherGame(false);
   };
