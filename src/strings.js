@@ -143,6 +143,7 @@ const STRINGS = {
   back: "Retour",
   copied: "Copié ✓",
   familyParty: "Fête de famille",
+  credits: "Une appli faite avec ♥ par Eric et Claude",
   tagline: "Trouvez 5 stations secrètes dans la maison, récoltez 5 cartes et formez la meilleure main de poker !",
   foundCode: "Code trouvé : {code} 👍",
   foundCodeBody: "Si vous jouez déjà dans un autre navigateur, retournez-y et tapez **{code}** (ou utilisez le bouton **Scanner** dans l’appli de l’écran d’accueil). Nouveau ? Inscrivez-vous ci-dessous et on la débloquera pour vous.",

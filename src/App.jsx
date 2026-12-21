@@ -803,6 +803,7 @@ function Welcome({ onJoin, pendingCode, storageOk, inApp, install, onInstall }) 
           <p className="uppercase tracking-[0.18em] text-gold-300 text-sm font-bold">{tr('familyParty')}</p>
           <h1 className="font-display text-5xl font-black gold-text leading-tight">Poker Run</h1>
           <p className="mt-2 text-ivory-100/90 text-lg">{tr('tagline')}</p>
+          <p className="mt-1 text-gold-300/90 text-sm font-semibold" data-testid="credits">{tr('credits')}</p>
         </div>
 
         {pendingCode && (
