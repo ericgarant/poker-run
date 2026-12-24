@@ -16,11 +16,11 @@ async function unlock(page, code, pick = 0) {
 
 test('the table: station chips, next-station card, close-up card, sound switch', async ({ page }) => {
   await join(page);
-  // nothing collected yet; the next station is the first one
+  // nothing collected yet; the first station is one of the three house stations, picked per player
   await expect(page.getByTestId('trail-1')).toHaveAttribute('data-done', '0');
-  await expect(page.getByTestId('next-station')).toContainText('Cave à vin');
+  await expect(page.getByTestId('next-station')).toContainText(/Station [123]/);
 
-  await unlock(page, 'SNACKS');
+  await unlock(page, 'VIN');
   await expect(page.getByTestId('trail-1')).toHaveAttribute('data-done', '1');
   await expect(page.getByTestId('fan-card-1')).toBeVisible();
 
@@ -63,7 +63,7 @@ test('the table: station chips, next-station card, close-up card, sound switch',
 
 test('the showdown waits for the player at 5/5', async ({ page }) => {
   await join(page, 'Pépère');
-  for (const c of ['SNACKS', 'PHOTOS', 'COUCH', '1955', '2026']) await unlock(page, c);
+  for (const c of ['VIN', 'ETABLI', 'ROYAL', '1955', '2026']) await unlock(page, c);
   await expect(page.getByTestId('card-count')).toHaveText('5 / 5 cartes');
   await page.waitForTimeout(2500);
   await expect(page.getByTestId('showdown')).toHaveCount(0);

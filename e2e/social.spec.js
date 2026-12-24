@@ -14,7 +14,7 @@ async function unlock(page, code, pick = 0) {
   await page.getByTestId('unlock-submit').click();
   await settleDeal(page, pick);
 }
-async function player(browser, testInfo, name, codes = ['SNACKS', 'PHOTOS', 'COUCH']) {
+async function player(browser, testInfo, name, codes = ['VIN', 'ETABLI', 'ROYAL']) {
   const ctx = await browser.newContext({ ...testInfo.project.use });
   const p = await ctx.newPage();
   await join(p, name);
@@ -103,13 +103,13 @@ test('Meet & Greet: 3 hellos earn a Joker that swaps one card', async ({ browser
 
 test('host showdown reveal goes from last place to the winner', async ({ browser }, testInfo) => {
   const hand = async (name) => {
-    const X = await player(browser, testInfo, name, ['SNACKS', 'PHOTOS', 'COUCH', '1955', '2026']);
+    const X = await player(browser, testInfo, name, ['VIN', 'ETABLI', 'ROYAL', '1955', '2026']);
     const v = await handCodeOf(X.p);
     await X.ctx.close();
     return v;
   };
   const partial = async (name) => {
-    const X = await player(browser, testInfo, name, ['SNACKS', 'PHOTOS', 'COUCH']);
+    const X = await player(browser, testInfo, name, ['VIN', 'ETABLI', 'ROYAL']);
     const v = await handCodeOf(X.p);
     await X.ctx.close();
     return v;

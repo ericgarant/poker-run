@@ -26,8 +26,8 @@ test('open trade: both phones see both cards, nothing moves until A accepts; a r
   await join(a, 'Alice');
   await join(b, 'Bobby');
   for (const p of [a, b]) {
-    await unlock(p, 'SNACKS');
-    await unlock(p, 'PHOTOS');
+    await unlock(p, 'VIN');
+    await unlock(p, 'ETABLI');
   }
   const slots = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('pokerrun.player.v1')).slots);
   const a0 = await slots(a);
@@ -96,7 +96,7 @@ test('host check verifies genuine hands, flags edited ones, matches trades and r
   const A = await mk('Alice');
   const B = await mk('Bobby');
   for (const p of [A.p, B.p]) {
-    for (const c of ['SNACKS', 'PHOTOS', 'COUCH']) await unlock(p, c);
+    for (const c of ['VIN', 'ETABLI', 'ROYAL']) await unlock(p, c);
   }
   // trade A slot 1 <-> B slot 1
   await openTrade(A.p, 'Alice', B.p, 'Bobby', 1, 1);
@@ -112,7 +112,7 @@ test('host check verifies genuine hands, flags edited ones, matches trades and r
 
   // a cheater: edits their saved hand to hold cards they never drew
   const C = await mk('Cheater');
-  await unlock(C.p, 'SNACKS');
+  await unlock(C.p, 'VIN');
   await C.p.evaluate(() => {
     const p = JSON.parse(localStorage.getItem('pokerrun.player.v1'));
     p.slots = ['AS', 'KS', 'QS', 'JS', 'TS'];
@@ -157,7 +157,7 @@ test('rejoining under a new name is flagged to the host', async ({ page, browser
   await page.getByText('Oui, effacer ma main ici').click();
   await page.getByTestId('name-input').fill('Maxime2');
   await page.getByTestId('join-btn').click();
-  await unlock(page, 'SNACKS');
+  await unlock(page, 'VIN');
   const code = await handCodeOf(page);
   const H = await browser.newContext({ ...testInfo.project.use });
   const h = await H.newPage();
@@ -174,8 +174,8 @@ test('rejoining under a new name is flagged to the host', async ({ page, browser
 
 test('Back closes the scanner on top of the trade sheet, not both', async ({ page }) => {
   await join(page, 'Stacky');
-  await unlock(page, 'SNACKS');
-  await unlock(page, 'PHOTOS');
+  await unlock(page, 'VIN');
+  await unlock(page, 'ETABLI');
   await page.getByTestId('trade-btn').click();
   await page.getByTestId('scan-offer').click();
   await expect(page.getByTestId('trade-scanner')).toBeVisible();
@@ -200,7 +200,7 @@ test('dealers use one shared PIN by default (no phone needed)', async ({ page })
 
 test('settings saved while personal codes were the default switch back to the shared PIN', async ({ browser }, testInfo) => {
   const ctx = await browser.newContext({ ...testInfo.project.use });
-  await ctx.addInitScript(() => localStorage.setItem('pokerrun.config.v1', JSON.stringify({ dealerMode: 'personal', words: ['SNACKS', 'PHOTOS', 'COUCH'] })));
+  await ctx.addInitScript(() => localStorage.setItem('pokerrun.config.v1', JSON.stringify({ dealerMode: 'personal', words: ['VIN', 'ETABLI', 'ROYAL'] })));
   const page = await ctx.newPage();
   await join(page, 'Old Phone');
   await page.getByTestId('enter-code-btn').click();

@@ -192,9 +192,9 @@ describe('save string + config', () => {
     expect(decodeSave(s).config.words).toEqual(cfg.words);
   });
   it('matches station words case-insensitively and PINs', () => {
-    expect(matchStation(' snacks ', DEFAULT_CONFIG)).toBe(0);
-    expect(matchStation('Photos', DEFAULT_CONFIG)).toBe(1);
-    expect(matchStation('couch', DEFAULT_CONFIG)).toBe(2);
+    expect(matchStation(' vin ', DEFAULT_CONFIG)).toBe(0);
+    expect(matchStation('Etabli', DEFAULT_CONFIG)).toBe(1);
+    expect(matchStation('royal', DEFAULT_CONFIG)).toBe(2);
     // one shared PIN per dealer (default)
     expect(matchStation('1955', DEFAULT_CONFIG)).toBe(3);
     expect(matchStation('2026', DEFAULT_CONFIG)).toBe(4);
@@ -206,18 +206,18 @@ describe('save string + config', () => {
 
 describe('QR scanning', () => {
   it('extracts station codes from scanned text', () => {
-    expect(codeFromScan('https://ericgarant.github.io/poker-run/?code=SNACKS')).toEqual({ code: 'SNACKS', g: null });
-    expect(codeFromScan('https://x.test/?code=photos&g=abc')).toEqual({ code: 'PHOTOS', g: 'abc' });
+    expect(codeFromScan('https://ericgarant.github.io/poker-run/?code=VIN')).toEqual({ code: 'VIN', g: null });
+    expect(codeFromScan('https://x.test/?code=etabli&g=abc')).toEqual({ code: 'ETABLI', g: 'abc' });
     expect(codeFromScan('https://x.test/?g=abc')).toEqual({ code: null, g: 'abc' });
     expect(codeFromScan('https://example.com/menu')).toBeNull();
-    expect(codeFromScan(' couch ')).toEqual({ code: 'COUCH', g: null });
+    expect(codeFromScan(' royal ')).toEqual({ code: 'ROYAL', g: null });
     expect(codeFromScan('1955')).toEqual({ code: '1955', g: null });
     expect(codeFromScan('WIFI:S:home;T:WPA;P:secret;;')).toBeNull();
     expect(codeFromScan('')).toBeNull();
   });
 
   it('decodes a printed clue-card QR with jsQR (the iOS path)', () => {
-    const url = 'https://ericgarant.github.io/poker-run/?code=SNACKS&g=' + encodeConfig({ ...DEFAULT_CONFIG, words: ['PIZZA', 'TACOS', 'BEANS'] });
+    const url = 'https://ericgarant.github.io/poker-run/?code=VIN&g=' + encodeConfig({ ...DEFAULT_CONFIG, words: ['PIZZA', 'TACOS', 'BEANS'] });
     const qr = qrcode(0, 'M');
     qr.addData(url);
     qr.make();
@@ -236,7 +236,7 @@ describe('QR scanning', () => {
     const hit = jsQR(data, size, size);
     expect(hit && hit.data).toBe(url);
     const r = codeFromScan(hit.data);
-    expect(r.code).toBe('SNACKS');
+    expect(r.code).toBe('VIN');
     expect(decodeConfig(r.g).words).toEqual(['PIZZA', 'TACOS', 'BEANS']);
   });
 });
@@ -405,8 +405,8 @@ describe('social: multiple trades, Meet & Greet joker', () => {
 
 describe('main scanner', () => {
   it('tells stations, hellos and trade codes apart', () => {
-    expect(parseAnyScan('https://x.test/poker-run/?code=COUCH')).toMatchObject({ kind: 'station', code: 'COUCH' });
-    expect(parseAnyScan('SNACKS')).toMatchObject({ kind: 'station', code: 'SNACKS' });
+    expect(parseAnyScan('https://x.test/poker-run/?code=ROYAL')).toMatchObject({ kind: 'station', code: 'ROYAL' });
+    expect(parseAnyScan('VIN')).toMatchObject({ kind: 'station', code: 'VIN' });
     expect(parseAnyScan(qrPayload('hello', packParts('AB12', '🦊', 'Léo')))).toEqual({ kind: 'hello', value: packParts('AB12', '🦊', 'Léo') });
     expect(parseAnyScan(qrPayload('offer', packParts('KH3', 'Léo')))).toMatchObject({ kind: 'offer' });
     expect(parseAnyScan(qrPayload('return', packParts('2C7', 'Mia')))).toMatchObject({ kind: 'return' });
@@ -598,5 +598,33 @@ describe('compact hand code for the host QR', () => {
     const hit = jsQR(data, size, size);
     expect(hit && hit.data).toBe(text);
     expect(verifyHand(decodeAnyHand(readQr('hand', hit.data)).player).ok).toBe(true);
+  });
+});
+
+describe('secret words of older versions', () => {
+  it('upgrades the old default words, keeps custom ones', async () => {
+    const { upgradeWords } = await import('./game.js');
+    expect(upgradeWords(['SNACKS', 'PHOTOS', 'COUCH'])).toEqual(['VIN', 'ETABLI', 'ROYAL']);
+    expect(upgradeWords(['PIZZA', 'PHOTOS', 'COUCH'])).toEqual(['PIZZA', 'PHOTOS', 'COUCH']);
+  });
+});
+
+describe('circular house hunt', () => {
+  it('starts players at different house stations and goes round the circle, then the dealers', async () => {
+    const { houseStart, nextStationIndex } = await import('./game.js');
+    const starts = new Set(Array.from({ length: 30 }, (_, k) => houseStart({ id: 'p' + k })));
+    expect(starts).toEqual(new Set([0, 1, 2]));
+    const p = { id: 'p1', slots: [null, null, null, null, null] };
+    const s = houseStart(p);
+    expect(nextStationIndex(p)).toBe(s);
+    p.slots[s] = 'AS';
+    expect(nextStationIndex(p)).toBe((s + 1) % 3);
+    p.slots[(s + 1) % 3] = 'KS';
+    expect(nextStationIndex(p)).toBe((s + 2) % 3);
+    p.slots[(s + 2) % 3] = 'QS';
+    expect(nextStationIndex(p)).toBe(3);
+    p.slots[3] = 'JS';
+    p.slots[4] = 'TS';
+    expect(nextStationIndex(p)).toBe(-1);
   });
 });

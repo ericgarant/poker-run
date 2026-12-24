@@ -15,7 +15,7 @@ const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('pok
 
 test('house station: two face-down cards, look at both, keep one, the other burns', async ({ page }) => {
   await join(page, 'Mia');
-  await submit(page, 'SNACKS');
+  await submit(page, 'VIN');
   const sheet = page.getByTestId('deal-sheet');
   await expect(sheet).toBeVisible();
   await expect(sheet).toHaveAttribute('data-station', '1');
@@ -64,7 +64,7 @@ test('Secret Dealer: one card shown, one hidden until you gamble on it', async (
 
 test('closing the app mid-deal brings back the very same deal', async ({ page }) => {
   await join(page, 'Léo');
-  await submit(page, 'PHOTOS');
+  await submit(page, 'ETABLI');
   await expect(page.getByTestId('deal-sheet')).toBeVisible();
   const { deal, deckPos } = await saved(page);
   await page.waitForFunction(() => !(history.state && history.state.pokerRunOverlay));

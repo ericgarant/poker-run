@@ -27,7 +27,7 @@ test('service worker makes the game work offline, including ?code= links', async
   await page.reload();
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await context.setOffline(true);
-  await page.goto('/?code=SNACKS');
+  await page.goto('/?code=VIN');
   await settleDeal(page);
   await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes', { timeout: 5000 });
   await context.setOffline(false);
@@ -46,7 +46,7 @@ test('install button shows the right instructions per platform', async ({ page, 
 test('install sheet: on iPhone, a player who already has cards is told to keep playing in the browser', async ({ page, browserName }) => {
   await join(page, 'Mover');
   await page.getByTestId('enter-code-btn').click();
-  await page.getByTestId('code-input').fill('COUCH');
+  await page.getByTestId('code-input').fill('ROYAL');
   await page.getByTestId('unlock-submit').click();
   await settleDeal(page);
   await page.getByTestId('menu-btn').click();

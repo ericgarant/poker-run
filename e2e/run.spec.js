@@ -29,12 +29,12 @@ test('join, unlock all five stations, duplicate guard, showdown', async ({ page 
   await expect(page.getByTestId('tab-tip')).toContainText('gardez cette page ouverte');
   await noHorizontalScroll(page);
 
-  await unlock(page, 'snacks');
+  await unlock(page, 'vin');
   await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes');
   await expect(page.locator('[data-testid="slot-1"] .card-inner.is-flipped')).toHaveCount(1);
 
   // duplicate
-  await unlock(page, 'SNACKS');
+  await unlock(page, 'VIN');
   await expect(page.getByTestId('unlock-msg')).toContainText('Déjà récoltée');
   // wrong
   await page.getByTestId('code-input').fill('BANANA');
@@ -42,8 +42,8 @@ test('join, unlock all five stations, duplicate guard, showdown', async ({ page 
   await expect(page.getByTestId('unlock-msg')).toContainText('ce n’est pas ça');
   await page.keyboard.press('Escape');
 
-  await unlock(page, 'Photos');
-  await unlock(page, 'couch');
+  await unlock(page, 'Etabli');
+  await unlock(page, 'royal');
   // dealer via tile → PIN mode
   await page.getByTestId('enter-code-btn').click();
   await page.getByTestId('station-tile-4').click();
@@ -82,7 +82,7 @@ test('join, unlock all five stations, duplicate guard, showdown', async ({ page 
 
 test('?code= QR link auto-unlocks and strips the URL', async ({ page }) => {
   await join(page, 'Aunt May');
-  await page.goto('/?code=PHOTOS');
+  await page.goto('/?code=ETABLI');
   await settleDeal(page);
   await expect(page.getByTestId('card-count')).toHaveText('1 / 5 cartes', { timeout: 4000 });
   expect(await cardOf(page, 2)).not.toBe('');
@@ -90,8 +90,8 @@ test('?code= QR link auto-unlocks and strips the URL', async ({ page }) => {
 });
 
 test('code scanned before joining is applied after joining', async ({ page }) => {
-  await page.goto('/?code=couch');
-  await expect(page.getByText(/Code trouvé.*COUCH/)).toBeVisible();
+  await page.goto('/?code=royal');
+  await expect(page.getByText(/Code trouvé.*ROYAL/)).toBeVisible();
   await page.getByTestId('name-input').fill('Cousin Vinny');
   await page.getByTestId('join-btn').click();
   await settleDeal(page);
@@ -107,8 +107,8 @@ test('two-phone trade handshake', async ({ browser }, testInfo) => {
   await join(a, 'Alice');
   await join(b, 'Bobby');
   for (const p of [a, b]) {
-    await unlock(p, 'SNACKS');
-    await unlock(p, 'PHOTOS');
+    await unlock(p, 'VIN');
+    await unlock(p, 'ETABLI');
     await expect(p.getByTestId('trade-badge')).toHaveText('2');
   }
   const a1 = await cardOf(a, 1);
