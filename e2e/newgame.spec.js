@@ -29,8 +29,8 @@ test('new settings with another code: the player restarts under the same name an
   await page.goto('/');
   await page.getByTestId('name-input').fill('Testeur');
   await page.getByTestId('join-btn').click();
-  await unlock(page, 'SNACKS');
-  await unlock(page, 'PHOTOS');
+  await unlock(page, 'VIN');
+  await unlock(page, 'ETABLI');
 
   await page.goto(link);
   await expect(page.getByTestId('newgame-modal')).toBeVisible();
@@ -39,7 +39,7 @@ test('new settings with another code: the player restarts under the same name an
   await expect(page.getByTestId('player-name')).toHaveText('Testeur');
   await expect(page.getByTestId('card-count')).toHaveText('0 / 5 cartes');
 
-  for (const c of ['SNACKS', 'PHOTOS', 'COUCH']) await unlock(page, c);
+  for (const c of ['VIN', 'ETABLI', 'ROYAL']) await unlock(page, c);
   const { H, row } = await hostCheck(browser, testInfo, await handCodeOf(page));
   await expect(row.getByTestId('check-verdict')).toContainText('vérifiée');
   await expect(row).not.toContainText('Inscrit');
@@ -50,12 +50,12 @@ test('a hand kept from the old game is shown to the host as another game, not as
   await page.goto('/');
   await page.getByTestId('name-input').fill('Testeur');
   await page.getByTestId('join-btn').click();
-  await unlock(page, 'SNACKS');
+  await unlock(page, 'VIN');
 
   await page.goto(link);
   await page.getByTestId('newgame-keep').click();
   await expect(page.getByTestId('newgame-modal')).toHaveCount(0);
-  await unlock(page, 'PHOTOS');
+  await unlock(page, 'ETABLI');
   const { H, row } = await hostCheck(browser, testInfo, await handCodeOf(page));
   await expect(row.getByTestId('check-game')).toContainText('autre partie');
   await H.close();

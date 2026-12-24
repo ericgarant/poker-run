@@ -9,7 +9,7 @@ async function phone(browser, testInfo, name) {
   await page.getByTestId('name-input').fill(name);
   await page.getByTestId('join-btn').click();
   await page.getByTestId('enter-code-btn').click();
-  await page.getByTestId('code-input').fill('SNACKS');
+  await page.getByTestId('code-input').fill('VIN');
   await page.getByTestId('unlock-submit').click();
   await settleDeal(page, 0);
   return { ctx, page };

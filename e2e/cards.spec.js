@@ -27,8 +27,8 @@ async function earnJoker(page) {
 
 test('offer a card from its close-up, or by swiping it up', async ({ page }) => {
   await join(page, 'Mia');
-  await unlock(page, 'SNACKS');
-  await unlock(page, 'PHOTOS');
+  await unlock(page, 'VIN');
+  await unlock(page, 'ETABLI');
   // close-up → Offrir en échange: the trade opens with that card picked
   await page.getByTestId('fan-card-2').click();
   await page.getByTestId('zoom-offer').click();
@@ -51,7 +51,7 @@ test('offer a card from its close-up, or by swiping it up', async ({ page }) => 
 
 test('the Joker: tap it, then tap the card to throw away', async ({ page }) => {
   await join(page, 'Léa');
-  for (const c of ['SNACKS', 'PHOTOS', 'COUCH']) await unlock(page, c);
+  for (const c of ['VIN', 'ETABLI', 'ROYAL']) await unlock(page, c);
   await expect(page.getByTestId('joker-card')).toHaveCount(0);
   await earnJoker(page);
   await expect(page.getByTestId('joker-card')).toBeVisible();
@@ -71,7 +71,7 @@ test('the Joker: tap it, then tap the card to throw away', async ({ page }) => {
 
 test('the Joker can be dragged onto a card, or used from a card close-up', async ({ page }) => {
   await join(page, 'Noah');
-  for (const c of ['SNACKS', 'PHOTOS']) await unlock(page, c);
+  for (const c of ['VIN', 'ETABLI']) await unlock(page, c);
   await earnJoker(page);
   // close-up offers the Joker too (then cancel)
   await page.getByTestId('fan-card-1').click();

@@ -87,7 +87,7 @@ test('wrong dealer PIN gets a PIN-specific message; toasts sit at the top', asyn
   await page.getByTestId('unlock-submit').click();
   await expect(page.getByTestId('unlock-msg')).toContainText('Redemandez-le au croupier secret');
   await page.keyboard.press('Escape');
-  await unlock(page, 'SNACKS');
+  await unlock(page, 'VIN');
   const toast = page.getByTestId('toast');
   await expect(toast).toBeVisible({ timeout: 3000 });
   const top = await toast.evaluate((t) => t.getBoundingClientRect().top);
@@ -130,7 +130,7 @@ test('printed clue cards are in French only', async ({ page }) => {
   await expect(page.getByTestId('dealer-mode-personal')).toHaveCount(0); // one PIN per dealer, for everyone
   await page.getByTestId('print-clues').click();
   const sheet = page.getByTestId('print-view');
-  await expect(sheet).toContainText('grands crus');
+  await expect(sheet).toContainText('coups de marteau');
   await expect(sheet).not.toContainText('Check the snack bowl');
   await expect(sheet).not.toContainText('Secret word');
 });

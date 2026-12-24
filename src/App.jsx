@@ -64,6 +64,7 @@ import {
   codeFromScan,
   dealerName,
   decodeConfig,
+  upgradeWords,
   describeHand,
   encodeConfig,
   encodeHandCode,
@@ -175,6 +176,7 @@ function loadConfig() {
       return {
         ...DEFAULT_CONFIG,
         ...c,
+        words: upgradeWords(c.words || DEFAULT_CONFIG.words),
         names: DEFAULT_CONFIG.names,
         prompts: Array.isArray(c.prompts) && c.prompts.length === 5 ? c.prompts : DEFAULT_CONFIG.prompts,
       };
@@ -939,7 +941,8 @@ function StationTrail({ player, onStation }) {
     <ol className="mt-2 grid grid-cols-5 gap-1" aria-label={tr('fiveStations')}>
       {player.slots.map((c, i) => {
         const { Icon } = STATION_THEMES[i];
-        const name = trailName(i);
+        // House stations stay anonymous until found: the riddle is the only hint.
+        const name = c || i >= 3 ? trailName(i) : tr('stationNum', { n: i + 1 });
         return (
           <li key={i}>
             <button
@@ -987,8 +990,8 @@ function HandStage({ hand, count, onRankings, onShowdown, tradePending, onTrade,
         <div className="w-full max-w-sm mt-3 rounded-2xl bg-felt-950/55 border border-white/20 p-3 text-left flex gap-3 items-start" data-testid="next-station">
           {React.createElement(STATION_THEMES[next].Icon, { className: 'w-7 h-7 text-gold-300 shrink-0 mt-0.5', 'aria-hidden': true })}
           <div className="flex-1 min-w-0">
-            <div className="font-bold leading-tight">{tr('nextStation', { name: stationName(next) })}</div>
-            <p className="text-sm text-ivory-100/85 leading-snug mt-0.5">{next >= 3 ? stationPrompt(config, next) : tr('nextHouseHelp')}</p>
+            <div className="font-bold leading-tight">{tr('nextStation', { name: next >= 3 ? stationName(next) : tr('stationNum', { n: next + 1 }) })}</div>
+            <p className="text-sm text-ivory-100/85 leading-snug mt-0.5" data-testid="next-riddle">{stationPrompt(config, next)}</p>
             <button type="button" onClick={() => (next >= 3 ? onStation(next) : onScan())} className="btn-press mt-2 min-h-[44px] px-4 rounded-full bg-gold-400 text-felt-950 font-bold text-sm">
               {next >= 3 ? tr('nextDealerBtn') : tr('nextHouseBtn')}
             </button>
@@ -1575,9 +1578,9 @@ function UnlockModal({ open, onClose, player, config, onSubmit, initialStation =
         <p className="text-base text-ivory-100/90 mb-3">{tr('unlockHelp')}</p>
         <div className="grid grid-cols-1 gap-2">
           {[0, 1, 2, 3, 4].map((i) => {
-            const nm = stationName(i);
             const got = !!player.slots[i];
             const dealer = i >= 3;
+            const nm = got || dealer ? `${i + 1}. ${stationName(i)}` : tr('stationNum', { n: i + 1 });
             return (
               <button
                 key={i}
@@ -1596,7 +1599,7 @@ function UnlockModal({ open, onClose, player, config, onSubmit, initialStation =
                 <div className="w-10 h-14 shrink-0">{got ? <CardFace card={player.slots[i]} size="xs" /> : <CardBack station={i + 1} size="xs" />}</div>
                 <div className="flex-1 min-w-0">
                   <div className="font-bold text-lg leading-tight">
-                    {i + 1}. {nm}
+                    {nm}
                   </div>
                   <div className="text-sm text-ivory-100/90 leading-snug">
                     {got ? tr('collected') : dealer ? stationPrompt(config, i) : tr('findClue')}
@@ -3637,8 +3640,9 @@ function PrintView({ config, onClose }) {
                 <SuitIcon suit={SUITS[i]} className="w-4 h-4" /> Station {i + 1}
               </div>
               <div className="font-display font-black text-2xl mt-1 leading-tight">{stationName(i)}</div>
-              <p className="mt-1 text-ink/75 text-sm">
-                <Rich text={stationPrompt(config, i)} />
+              <div className="mt-2 text-xs uppercase tracking-[0.18em] font-bold text-felt-700">{tr('nextClue')}</div>
+              <p className="mt-1 text-ink text-base font-semibold leading-snug" data-testid={`chain-clue-${i + 1}`}>
+                <Rich text={i < 2 ? stationPrompt(config, i + 1) : tr('chainLast')} />
               </p>
               <div className="mt-3 text-xs uppercase tracking-[0.18em] text-ink/75">{tr('secretWord')}</div>
               <div className="font-display font-black text-4xl tracking-widest">{config.words[i]}</div>

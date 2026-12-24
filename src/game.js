@@ -59,7 +59,7 @@ const FACE_LETTER = { 14: 'A', 13: 'R', 12: 'D', 11: 'V', 10: '10' };
 export const DEFAULT_SALT = 'FAMILY-POKER-2026';
 
 export const DEFAULT_CONFIG = {
-  words: ['SNACKS', 'PHOTOS', 'COUCH'],
+  words: ['VIN', 'ETABLI', 'ROYAL'],
   pins: ['1955', '2026'],
   names: DEFAULT_NAMES,
   prompts: DEFAULT_PROMPTS,
@@ -67,6 +67,12 @@ export const DEFAULT_CONFIG = {
   baseUrl: '',
   tradeLimit: 2, // trades per player, each with a different partner
 };
+
+/* Secret words of older versions: a config still carrying all three gets the current ones. */
+const OLD_WORDS = ['SNACKS', 'PHOTOS', 'COUCH'];
+export function upgradeWords(w) {
+  return Array.isArray(w) && w.length === 3 && w.every((x, i) => String(x).toUpperCase() === OLD_WORDS[i]) ? [...DEFAULT_CONFIG.words] : w;
+}
 
 export function cyrb128(str) {
   let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
@@ -513,7 +519,7 @@ export function decodeConfig(str, base = DEFAULT_CONFIG) {
       prompts[3] = String(o.d[0]);
       prompts[4] = String(o.d[1]);
     }
-    return { words: o.w.map(String), pins: o.p.map(String), salt: String(o.s || DEFAULT_SALT), prompts, tradeLimit: [1, 2, 3].includes(o.t) ? o.t : 2 };
+    return { words: upgradeWords(o.w.map(String)), pins: o.p.map(String), salt: String(o.s || DEFAULT_SALT), prompts, tradeLimit: [1, 2, 3].includes(o.t) ? o.t : 2 };
   } catch {
     return null;
   }
