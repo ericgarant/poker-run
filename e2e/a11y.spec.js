@@ -130,7 +130,7 @@ test('printed clue cards are in French only', async ({ page }) => {
   await expect(page.getByTestId('dealer-mode-personal')).toHaveCount(0); // one PIN per dealer, for everyone
   await page.getByTestId('print-clues').click();
   const sheet = page.getByTestId('print-view');
-  await expect(sheet).toContainText('bol de collations');
+  await expect(sheet).toContainText('grands crus');
   await expect(sheet).not.toContainText('Check the snack bowl');
   await expect(sheet).not.toContainText('Secret word');
 });

@@ -18,7 +18,7 @@ test('the table: station chips, next-station card, close-up card, sound switch',
   await join(page);
   // nothing collected yet; the next station is the first one
   await expect(page.getByTestId('trail-1')).toHaveAttribute('data-done', '0');
-  await expect(page.getByTestId('next-station')).toContainText('Coin des collations');
+  await expect(page.getByTestId('next-station')).toContainText('Cave à vin');
 
   await unlock(page, 'SNACKS');
   await expect(page.getByTestId('trail-1')).toHaveAttribute('data-done', '1');
