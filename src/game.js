@@ -74,6 +74,19 @@ export function upgradeWords(w) {
   return Array.isArray(w) && w.length === 3 && w.every((x, i) => String(x).toUpperCase() === OLD_WORDS[i]) ? [...DEFAULT_CONFIG.words] : w;
 }
 
+/** The house station a player starts the hunt at (0–2), spread across players so they don't all crowd the same spot.
+ * Fixed per player, so it never moves between visits. */
+export function houseStart(player) {
+  return cyrb128('start:' + (player.id || player.name || ''))[0] % 3;
+}
+/** The next station to look for: the house stations in a circle from the player's start, then the two dealers. -1 when done. */
+export function nextStationIndex(player) {
+  const s = houseStart(player);
+  const order = [s, (s + 1) % 3, (s + 2) % 3, 3, 4];
+  const i = order.find((k) => !player.slots[k]);
+  return i === undefined ? -1 : i;
+}
+
 export function cyrb128(str) {
   let h1 = 1779033703, h2 = 3144134277, h3 = 1013904242, h4 = 2773480762;
   for (let i = 0, k; i < str.length; i++) {

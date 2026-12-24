@@ -608,3 +608,23 @@ describe('secret words of older versions', () => {
     expect(upgradeWords(['PIZZA', 'PHOTOS', 'COUCH'])).toEqual(['PIZZA', 'PHOTOS', 'COUCH']);
   });
 });
+
+describe('circular house hunt', () => {
+  it('starts players at different house stations and goes round the circle, then the dealers', async () => {
+    const { houseStart, nextStationIndex } = await import('./game.js');
+    const starts = new Set(Array.from({ length: 30 }, (_, k) => houseStart({ id: 'p' + k })));
+    expect(starts).toEqual(new Set([0, 1, 2]));
+    const p = { id: 'p1', slots: [null, null, null, null, null] };
+    const s = houseStart(p);
+    expect(nextStationIndex(p)).toBe(s);
+    p.slots[s] = 'AS';
+    expect(nextStationIndex(p)).toBe((s + 1) % 3);
+    p.slots[(s + 1) % 3] = 'KS';
+    expect(nextStationIndex(p)).toBe((s + 2) % 3);
+    p.slots[(s + 2) % 3] = 'QS';
+    expect(nextStationIndex(p)).toBe(3);
+    p.slots[3] = 'JS';
+    p.slots[4] = 'TS';
+    expect(nextStationIndex(p)).toBe(-1);
+  });
+});

@@ -65,6 +65,7 @@ import {
   dealerName,
   decodeConfig,
   upgradeWords,
+  nextStationIndex,
   describeHand,
   encodeConfig,
   encodeHandCode,
@@ -936,7 +937,7 @@ function TopBar({ player, count, onMenu, onStation }) {
 }
 
 function StationTrail({ player, onStation }) {
-  const next = player.slots.findIndex((c) => !c);
+  const next = nextStationIndex(player);
   return (
     <ol className="mt-2 grid grid-cols-5 gap-1" aria-label={tr('fiveStations')}>
       {player.slots.map((c, i) => {
@@ -965,7 +966,7 @@ function StationTrail({ player, onStation }) {
 
 /** The middle of the table: your best hand, a ten-step strength ladder, and what to do next. */
 function HandStage({ hand, count, onRankings, onShowdown, tradePending, onTrade, player, config, onStation, onScan, extra = null }) {
-  const next = player.slots.findIndex((c) => !c);
+  const next = nextStationIndex(player);
   const lit = hand.cat < 0 ? 0 : hand.cat + 1;
   return (
     <section className="flex-1 flex flex-col items-center justify-center text-center px-4 py-3 gap-2" aria-live="polite">
@@ -3642,8 +3643,9 @@ function PrintView({ config, onClose }) {
               <div className="font-display font-black text-2xl mt-1 leading-tight">{stationName(i)}</div>
               <div className="mt-2 text-xs uppercase tracking-[0.18em] font-bold text-felt-700">{tr('nextClue')}</div>
               <p className="mt-1 text-ink text-base font-semibold leading-snug" data-testid={`chain-clue-${i + 1}`}>
-                <Rich text={i < 2 ? stationPrompt(config, i + 1) : tr('chainLast')} />
+                <Rich text={stationPrompt(config, (i + 1) % 3)} />
               </p>
+              <p className="mt-1 text-ink/70 text-xs">{tr('chainLast')}</p>
               <div className="mt-3 text-xs uppercase tracking-[0.18em] text-ink/75">{tr('secretWord')}</div>
               <div className="font-display font-black text-4xl tracking-widest">{config.words[i]}</div>
               <QRCodeSVG text={`${base}?code=${encodeURIComponent(config.words[i])}${g}`} className="w-36 h-36 mt-3" />
