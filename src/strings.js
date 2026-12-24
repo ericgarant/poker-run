@@ -120,7 +120,7 @@ const STRINGS = {
   nextHouseHelp: "La carte-indice est cachée par là. Scannez-la ou tapez son mot secret.",
   nextHouseBtn: "Scanner la carte-indice",
   nextDealerBtn: "Taper son NIP",
-  trailNames: "Collations|Photos|Divan|Croupier 1|Croupier 2",
+  trailNames: "Cave à vin|Établi|Chambre|Croupier 1|Croupier 2",
   dockHello: "Rencontres",
   dockTrade: "Échanges",
   dockCode: "Code",

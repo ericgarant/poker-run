@@ -2,15 +2,20 @@
  * No React and no browser APIs here, so the unit tests can import it directly. */
 
 /* Default station names and clues. Host customisations are shown exactly as typed. */
-const DEFAULT_NAMES = ['Coin des collations', 'Mur de photos', 'Coin du divan', 'Croupier secret 1', 'Croupier secret 2'];
+const DEFAULT_NAMES = ['Cave à vin', 'Établi', 'Chambre des maîtres', 'Croupier secret 1', 'Croupier secret 2'];
 const DEFAULT_PROMPTS = [
-  'Où se cachent les trésors croustillants ? Regardez près du bol de collations !',
-  'Cherchez là où les souvenirs de famille sont accrochés au mur.',
-  'Jetez un œil là où tout le monde fait la sieste le dimanche.',
+  'Descends là où la lumière se fait rare et où le temps fait son œuvre. C’est ici que dorment les grands crus, allongés dans le silence et la fraîcheur.',
+  'J’encaisse les coups de marteau sans jamais me plaindre, et je garde précieusement vis, clous et tournevis. C’est sur ou sous mon plateau que se cache la suite.',
+  'Je porte un titre royal, mais je n’ai ni couronne ni château. C’est entre les oreillers douillets et les couvertures bien bordées que se cache ta prochaine piste.',
   'Trouvez le croupier secret et racontez-lui votre meilleure blague pour obtenir son NIP 🤡',
   'Trouvez le croupier secret nº 2 et faites-lui un compliment (ou un high five !) pour obtenir son NIP ✋',
 ];
-/* The English defaults of older versions, so a host config saved back then still shows French clues. */
+/* Defaults of older versions, so a host config saved back then still shows the current clues. */
+const OLD_FRENCH_PROMPTS = [
+  'Où se cachent les trésors croustillants ? Regardez près du bol de collations !',
+  'Cherchez là où les souvenirs de famille sont accrochés au mur.',
+  'Jetez un œil là où tout le monde fait la sieste le dimanche.',
+];
 const LEGACY_PROMPTS = [
   'Where do the crunchy treasures hide? Check the snack bowl!',
   'Look where the family memories hang on the wall.',
@@ -31,7 +36,7 @@ export function plainText(t) {
 }
 export function isDefaultPrompt(cfg, i) {
   const p = plainText(cfg.prompts[i]);
-  return p === DEFAULT_PROMPTS[i] || p === LEGACY_PROMPTS[i];
+  return p === DEFAULT_PROMPTS[i] || p === LEGACY_PROMPTS[i] || p === OLD_FRENCH_PROMPTS[i];
 }
 /** A station clue: the default one, unless the host wrote their own. */
 export function stationPrompt(cfg, i) {
